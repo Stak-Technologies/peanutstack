@@ -7,6 +7,7 @@ Keep work alive across `/clear`, context compaction, a new session or a machine 
 | `/checkpoint [name]` | Pauses this session's background work (optional), then writes a handoff file a fresh session can resume from. |
 | `/checkpoint-resume [name]` | Reads that file, summarizes where things stand, and relaunches what was paused. |
 | `summarize` skill | A short, plain-language briefing on the current session. Read-only. |
+| `/run-autonomously [task]` skill | Finishes a task while you are away: an advisor agent answers open questions, monitors restart stalled jobs. Steps that need your approval are left for you. |
 | `pause-all` skill | Pauses work across the machine before a restart, and resumes it after. |
 | `scripts/pause.sh`, `scripts/resume.sh` | Stop (or freeze) matching processes and containers, record a manifest, and replay it later. |
 | PreCompact and SessionEnd hooks | Write a small git-state breadcrumb automatically before compaction and when a session ends. |

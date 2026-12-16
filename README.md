@@ -13,7 +13,7 @@ It is one marketplace. Install the whole stack, or only the plugins you want.
 
 | Plugin | What it gives you | When you use it | Depends on |
 | --- | --- | --- | --- |
-| [session-continuity](plugins/session-continuity/README.md) | `/checkpoint` and `/checkpoint-resume`, a plain-language session briefing, pause and resume of background work, automatic git-state breadcrumbs | Before `/clear`, a break, a restart, or handing work to a fresh session | nothing |
+| [session-continuity](plugins/session-continuity/README.md) | `/checkpoint` and `/checkpoint-resume`, a plain-language session briefing, pause and resume of background work, an unattended `/run-autonomously` mode, automatic git-state breadcrumbs | Before `/clear`, a break, a restart, or handing work to a fresh session | nothing |
 | [batch-fix](plugins/batch-fix/README.md) | Triage of a fix list into small, medium and large items (or full rigor for every item), a shared-resource lock, a test-run guard | You have a bug list, smoke-test results or review findings to work through | plan-to-prod |
 | [review-artifacts](plugins/review-artifacts/README.md) | Tested HTML pages: answer pages for questions, smoke-test checklists, clickable flowcharts, a results brief for experiments | You need someone's verdict on a list of items, or a manual test pass | nothing |
 | [repo-hygiene](plugins/repo-hygiene/README.md) | Read-only audits of git worktrees and tmux sessions, a finish-then-clean-up skill, shared ignored files across worktrees | Worktrees and sessions have piled up and you want to know what is safe to remove | nothing (the two audits need the separate cleanup_scan engine; its README says how) |

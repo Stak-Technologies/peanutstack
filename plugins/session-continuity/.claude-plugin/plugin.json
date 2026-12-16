@@ -1,6 +1,6 @@
 {
   "name": "session-continuity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Checkpoint a session to a file and resume it later, pause and resume background work, get a plain-language briefing, and keep automatic git-state breadcrumbs before compaction and at session end.",
   "author": { "name": "Stak Technologies, Inc." },
   "license": "MIT",
