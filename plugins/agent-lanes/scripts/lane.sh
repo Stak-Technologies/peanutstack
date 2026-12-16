@@ -259,24 +259,32 @@ command -v perl >/dev/null || die 9 NO-PREREQ "perl not found on PATH (pane clas
 UUIDGEN_BIN=$(command -v uuidgen) || die 9 NO-PREREQ "uuidgen not found on PATH (lane session id)"
 CLAUDE_BIN="${LANE_CLAUDE_BIN:-$(command -v claude)}"
 [ -n "$CLAUDE_BIN" ] && [ -x "$CLAUDE_BIN" ] || die 9 NO-PREREQ "claude CLI not found (PATH or LANE_CLAUDE_BIN)"
-CURL_BIN=""
-if [ -n "$ACCOUNT" ]; then
-  CURL_BIN=$(command -v curl) || die 9 NO-PREREQ "curl not found on PATH (token validation)"
-fi
-
-# Token validation endpoint. A literal URL on purpose: ANTHROPIC_BASE_URL is swept from the lane, and a
-# validation that could be redirected would hand the bearer token to whoever it was redirected to. The
-# LANE_VALIDATE_URL seam is honoured only for loopback or RFC 5737 TEST-NET hosts.
+# The server-side token check is opt-in (LANE_VALIDATE_TOKEN=1). It sends the account's subscription
+# OAuth token straight to Anthropic's API, outside Claude Code, which Anthropic's terms may not allow, so
+# by default no request is made and the lane is recorded as validated=skipped.
+# The endpoint is a literal URL on purpose: ANTHROPIC_BASE_URL is swept from the lane, and a validation
+# that could be redirected would hand the bearer token to whoever it was redirected to. The
+# LANE_VALIDATE_URL seam is honoured only for loopback or RFC 5737 TEST-NET hosts, so setting it cannot
+# reach Anthropic and counts as opting in.
 VALIDATE_URL="https://api.anthropic.com/v1/messages/count_tokens"
 VALIDATE_MODEL="${LANE_VALIDATE_MODEL:-claude-haiku-4-5}"
 [[ "$VALIDATE_MODEL" =~ ^[A-Za-z0-9._:-]{1,64}$ ]] || die 2 INVALID-OVERRIDE "LANE_VALIDATE_MODEL must match [A-Za-z0-9._:-]{1,64}; got '$VALIDATE_MODEL'"
 VALIDATE_BODY="{\"model\":\"$VALIDATE_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"x\"}]}"
+VALIDATE_TOKEN=0
+case "${LANE_VALIDATE_TOKEN:-}" in ""|0) ;; 1) VALIDATE_TOKEN=1 ;; *) die 2 INVALID-OVERRIDE "LANE_VALIDATE_TOKEN must be 1 or 0; got '$LANE_VALIDATE_TOKEN'" ;; esac
 REQUIRE_VALIDATED=0
 case "${LANE_REQUIRE_VALIDATED:-}" in ""|0) ;; 1) REQUIRE_VALIDATED=1 ;; *) die 2 INVALID-OVERRIDE "LANE_REQUIRE_VALIDATED must be 1 or 0; got '$LANE_REQUIRE_VALIDATED'" ;; esac
 if [ -n "${LANE_VALIDATE_URL:-}" ]; then
   [[ "$LANE_VALIDATE_URL" =~ ^https?://(127\.0\.0\.1|localhost|\[::1\]|192\.0\.2\.[0-9]{1,3}|198\.51\.100\.[0-9]{1,3}|203\.0\.113\.[0-9]{1,3})(:[0-9]{1,5})?(/[A-Za-z0-9._/-]*)?$ ]] \
     || die 2 INVALID-OVERRIDE "LANE_VALIDATE_URL must be a loopback or TEST-NET (192.0.2/198.51.100/203.0.113) http(s) URL; got '$LANE_VALIDATE_URL'"
   VALIDATE_URL="$LANE_VALIDATE_URL"
+  VALIDATE_TOKEN=1
+fi
+[ "$REQUIRE_VALIDATED" -eq 1 ] && [ "$VALIDATE_TOKEN" -eq 0 ] \
+  && die 2 INVALID-OVERRIDE "LANE_REQUIRE_VALIDATED=1 needs the token check, which is off by default; set LANE_VALIDATE_TOKEN=1 as well (see the README: it sends your subscription token to Anthropic's API outside Claude Code)"
+CURL_BIN=""
+if [ -n "$ACCOUNT" ] && [ "$VALIDATE_TOKEN" -eq 1 ]; then
+  CURL_BIN=$(command -v curl) || die 9 NO-PREREQ "curl not found on PATH (token validation)"
 fi
 
 # Idempotent: '=' forces an exact session name (a bare `-t demo` also matches demo2).
@@ -292,7 +300,7 @@ if [ "$DRY" -eq 0 ]; then
 fi
 
 _ov=""
-for _v in LANES_HOME LANE_ACCOUNT_RESOLVER LANE_VALIDATE_URL LANE_VALIDATE_MODEL LANE_REQUIRE_VALIDATED LANE_CLAUDE_BIN \
+for _v in LANES_HOME LANE_ACCOUNT_RESOLVER LANE_VALIDATE_TOKEN LANE_VALIDATE_URL LANE_VALIDATE_MODEL LANE_REQUIRE_VALIDATED LANE_CLAUDE_BIN \
           LANE_ALLOWED_TOOLS LANE_MODE_TIMEOUT LANE_STATUS_TIMEOUT LANE_POST_BRIEF_SECS LANE_ATM_INTERVAL LANE_ATM_STALL_SECS; do
   eval "_val=\${$_v-}"
   [ -n "$_val" ] && _ov+=" $_v=$_val"
@@ -314,6 +322,7 @@ if [ -z "$ACCOUNT" ]; then
   say "no --account: this lane uses the CLI's default login (whatever 'claude' is signed in as). No token is injected."
 else
   say "account=$ACCOUNT resolved in the lane by LANE_ACCOUNT_RESOLVER"
+  [ "$VALIDATE_TOKEN" -eq 0 ] && say "token check with the server is off (the default); no request is made. LANE_VALIDATE_TOKEN=1 turns it on (see the README first)."
 fi
 
 sq() {
@@ -326,9 +335,10 @@ sq() {
 sqw() { local a out=""; for a in "$@"; do out+="$(sq "$a") "; done; printf '%s' "${out% }"; }
 reader_cmd() { printf '%s %s' "$(sq "$RESOLVER")" "$(sq "$ACCOUNT")"; }
 
-# The in-lane server-side token check, run after the read checks and before the OK verdict. The bearer
-# reaches curl only as a config file on stdin (`-K -`), never argv, env or a variable; `-q` first so no
-# curlrc can add a proxy or tracing. POST /v1/messages/count_tokens counts tokens and generates nothing.
+# The opt-in in-lane server-side token check (VALIDATE_TOKEN=1 only), run after the read checks and
+# before the OK verdict. The bearer reaches curl only as a config file on stdin (`-K -`), never argv, env
+# or a variable; `-q` first so no curlrc can add a proxy or tracing. POST /v1/messages/count_tokens
+# counts tokens and generates nothing.
 # 401 -> AUTH-FAIL (exit 22) and 403 -> FORBIDDEN (exit 24), claude never starts; 200 -> validated.
 # Any other answer (no connection, 5xx, 404 for a retired model, 429) says nothing about the token: the
 # launch proceeds marked validated=unreachable with a warning, or fails (exit 25) with
@@ -397,7 +407,11 @@ else
   ST+=("fp=\$(set -o pipefail; $R | $(sq "$TR_BIN") -d '\\r\\n' | $(sq "$SHASUM_BIN") -a 256 | $(sq "$CUT_BIN") -c1-16) || { echo READ-FAIL > $st; echo '[lane] credential read FAILED'; exit 11; }")
   ST+=("[[ \"\$fp\" =~ ^[0-9a-f]{16}\$ ]] || { echo READ-FAIL > $st; echo '[lane] credential read FAILED (malformed)'; exit 11; }")
   ST+=("if [ \"\$fp\" = $EMPTY_FP ]; then echo EMPTY > $st; echo '[lane] credential EMPTY'; exit 12; fi")
-  ST+=("$(token_validation_stmt "$st" "$(sq "$STATUS_FILE.body")")")
+  if [ "$VALIDATE_TOKEN" -eq 1 ]; then
+    ST+=("$(token_validation_stmt "$st" "$(sq "$STATUS_FILE.body")")")
+  else
+    ST+=("vr=skipped; vc=-; wk=-; em=")
+  fi
   ST+=("echo \"OK \$fp \$vr \$vc \$wk \$em\" > $st")
   ST+=("exec 3< <($R | $(sq "$TR_BIN") -d '\\r\\n')")
   ST+=("export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1" "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR=3 exec $claude_q")
@@ -464,7 +478,7 @@ if [ -n "$ACCOUNT" ]; then
   verdict=$(cat "$STATUS_FILE" 2>/dev/null)
   case "$verdict" in
     "OK "*)       read -r _ FP_GOT VALIDATED VALIDATE_CODE VKIND VMSG <<<"$verdict"
-                  case "$VALIDATED" in count-tokens:200|unreachable) ;; *) VALIDATED="unparsed" ;; esac
+                  case "$VALIDATED" in count-tokens:200|unreachable|skipped) ;; *) VALIDATED="unparsed" ;; esac
                   if [ "$VALIDATED" = unreachable ]; then
                     if [ "$VKIND" = model ]; then
                       say "WARNING: token for '$ACCOUNT' NOT validated: count_tokens model '$VALIDATE_MODEL' not found (http ${VALIDATE_CODE:-?}): ${VMSG:-(no body)}. Set LANE_VALIDATE_MODEL to a current model id. Launching anyway."

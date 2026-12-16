@@ -338,6 +338,68 @@ class Account(LaneBase):
         self.assertIsNone(self.launch_record())
         self.assertEqual(ValidationStub.seen, [])
 
+    def curl_spy_path(self):
+        """A PATH whose first `curl` records each call, then runs the real curl."""
+        bin_dir = self.box.root / "spy-bin"
+        bin_dir.mkdir(exist_ok=True)
+        self.curl_calls = self.box.root / "curl-calls"
+        spy = bin_dir / "curl"
+        spy.write_text('#!/bin/sh\necho called >> "%s"\nexec "%s" "$@"\n' % (self.curl_calls, shutil.which("curl")))
+        spy.chmod(0o755)
+        return str(bin_dir) + os.pathsep + os.environ["PATH"]
+
+    def test_default_launch_makes_no_token_request_and_records_skipped(self):
+        ValidationStub.code = 200
+        env = self.stub_env(LANE_ACCOUNT_RESOLVER=str(self.resolver("echo %s" % FAKE_TOKEN_VALUE)),
+                            PATH=self.curl_spy_path())
+        dry = self.lane("--session", "acc9", "--worktree", str(self.work), "--account", "work", "--dry-run", env=env)
+        self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+        script = dry.stdout.split("lane script (bash -c):", 1)[1]
+        self.assertNotIn("count-tokens", script)
+        self.assertNotIn("curl", script)
+        self.assertIn("vr=skipped", script)
+        out = self.lane("--session", "acc9", "--worktree", str(self.work), "--account", "work", env=env)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("token check with the server is off", out.stdout)
+        self.assertTrue(any(re.match(r"^\[lane\] account=work token_fp=%s auth=oauth_token validated=skipped asserted=" % fp(FAKE_TOKEN_VALUE), ln)
+                            for ln in out.stdout.splitlines()), out.stdout)
+        self.assertEqual(json.loads((self.box.home / "state" / "acc9.json").read_text())["validated"], "skipped")
+        self.assertEqual(self.launch_record()["token_fp"], fp(FAKE_TOKEN_VALUE))
+        self.assertEqual(ValidationStub.seen, [])
+        self.assertFalse(self.curl_calls.exists(), "curl was run although the token check is off")
+        self.assert_no_token_anywhere(out)
+
+    def test_validate_token_opt_in_checks_through_the_seam(self):
+        env = self.account_env("echo %s" % FAKE_TOKEN_VALUE, LANE_VALIDATE_TOKEN="1", PATH=self.curl_spy_path())
+        out = self.lane("--session", "acc10", "--worktree", str(self.work), "--account", "work", env=env)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("LANE_VALIDATE_TOKEN=1", out.stdout)
+        self.assertEqual(json.loads((self.box.home / "state" / "acc10.json").read_text())["validated"], "count-tokens:200")
+        self.assertEqual(len(ValidationStub.seen), 1)
+        self.assertTrue(self.curl_calls.exists())
+
+    def test_require_validated_without_opt_in_is_refused(self):
+        env = self.stub_env(LANE_ACCOUNT_RESOLVER=str(self.resolver("echo %s" % FAKE_TOKEN_VALUE)),
+                            LANE_REQUIRE_VALIDATED="1")
+        out = self.lane("--session", "acc11", "--worktree", str(self.work), "--account", "work", env=env)
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn("INVALID-OVERRIDE", out.stderr)
+        self.assertIn("LANE_VALIDATE_TOKEN=1", out.stderr)
+        self.assertIsNone(self.launch_record())
+        self.assertEqual(self.box.sessions(), set())
+        self.assertEqual(ValidationStub.seen, [])
+
+    def test_bad_validate_token_value_is_refused(self):
+        res = str(self.resolver("echo %s" % FAKE_TOKEN_VALUE))
+        for value in ("yes", "2", "true"):
+            with self.subTest(value=value):
+                out = self.lane("--session", "acc12", "--worktree", str(self.work), "--account", "work",
+                                env=self.stub_env(LANE_ACCOUNT_RESOLVER=res, LANE_VALIDATE_TOKEN=value))
+                self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+                self.assertIn("LANE_VALIDATE_TOKEN must be 1 or 0", out.stderr)
+        self.assertEqual(self.box.sessions(), set())
+        self.assertEqual(ValidationStub.seen, [])
+
     def test_xtrace_prints_no_token(self):
         env = self.account_env("echo %s" % FAKE_TOKEN_VALUE)
         out = self.box.run(["bash", "-x", LANE_SH, "--session", "acc8", "--worktree", str(self.work),

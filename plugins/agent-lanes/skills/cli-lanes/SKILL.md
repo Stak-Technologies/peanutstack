@@ -10,7 +10,8 @@ description: >-
 
 # CLI lanes
 
-Needs `tmux`, `jq`, `perl`, `shasum`, `uuidgen` and the `claude` CLI on PATH; `curl` too for `--account`.
+Needs `tmux`, `jq`, `perl`, `shasum`, `uuidgen` and the `claude` CLI on PATH; `curl` too for `--account` with
+`LANE_VALIDATE_TOKEN=1`.
 Every file the scripts write lives under `$LANES_HOME` (default `~/.local/state/agent-lanes`).
 
 ## Launch
@@ -29,6 +30,9 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/lane.sh --session <slug> --worktree <dir> --p
 4. Every `CLAUDE*` and `ANTHROPIC*` variable is removed inside the lane, so the lane uses the CLI's own
    login unless `--account` is given. `--account` needs `LANE_ACCOUNT_RESOLVER`: the user's own script
    that prints the token for a label (README, "Named accounts"). Never put a token on a command line.
+   The server-side token check is off by default (`validated=skipped`). `LANE_VALIDATE_TOKEN=1` turns it
+   on, which sends the user's subscription token to Anthropic's API outside Claude Code; Anthropic's terms
+   may not allow that, so never set it yourself: it is the user's call, at their own risk.
 5. `--monitors` starts `<slug>-mon` (atm.py) and `<slug>-dog` (lane_watchdog.sh). They notify only when
    a person must act: a permission prompt, a rejected credential, a lane still idle after its nudges.
    Notifications always go to `$LANES_HOME/notifications.log`, and to `NOTIFY_COMMAND` if the user set
