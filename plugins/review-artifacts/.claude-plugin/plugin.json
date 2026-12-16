@@ -1,0 +1,8 @@
+{
+  "name": "review-artifacts",
+  "version": "0.1.0",
+  "description": "Tested HTML pages for review work: response pages that collect answers, smoke-test checklists, interactive process flowcharts, and a plain-language results brief for experiment series.",
+  "author": { "name": "Stak Technologies, Inc." },
+  "license": "MIT",
+  "keywords": ["review", "checklist", "smoke-test", "flowchart", "artifact"]
+}

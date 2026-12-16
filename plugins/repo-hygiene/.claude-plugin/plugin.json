@@ -1,0 +1,8 @@
+{
+  "name": "repo-hygiene",
+  "version": "0.1.0",
+  "description": "Read-only audits of git worktrees and tmux sessions over the public cleanup-dashboard scan engine, a finish-then-clean-up session skill, and symlinked sharing of ignored files across worktrees.",
+  "author": { "name": "Stak Technologies, Inc." },
+  "license": "MIT",
+  "keywords": ["git", "worktree", "tmux", "cleanup"]
+}

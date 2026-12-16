@@ -1,0 +1,48 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # The plan-to-prod commit that .claude-plugin/marketplace.json pins; keep the two in step.
+  PLAN_TO_PROD_SHA: 61eae827cfb6fd7003284397e579e9d2b6957a21
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Stak-Technologies/plan-to-prod
+          ref: ${{ env.PLAN_TO_PROD_SHA }}
+          path: .ci/plan-to-prod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tmux jq uuid-runtime perl
+          python3 -m pip install pytest pyyaml
+      - name: Unit and structure tests
+        env:
+          PLAN_TO_PROD_DIR: ${{ github.workspace }}/.ci/plan-to-prod
+        run: python3 -B -m unittest discover -s tests -v
+
+  review-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install jsdom outside the repo
+        run: npm i --prefix "$RUNNER_TEMP/jsdom" jsdom@31
+      - name: Template tests
+        run: NODE_PATH="$RUNNER_TEMP/jsdom/node_modules" node plugins/review-artifacts/tests/run-all.js

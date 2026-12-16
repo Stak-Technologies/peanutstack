@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library hold request: how a reserved book reaches the hold shelf</title>
+<style>
+  :root {
+    --bg:#f5f6f3; --card:#ffffff; --card-2:#eceee8; --edge:#c7ccc1; --edge-soft:#e2e5de;
+    --text:#1d211b; --text-2:#4b5347; --text-3:#7b8476;
+    --local:#2f7d5b; --branch:#b0632a; --loan:#4b62b8; --mark:#8f7a1c;
+    --local-bg:#e1f1e8; --branch-bg:#f8e7d8; --loan-bg:#e3e8f8; --mark-bg:#f4eed2;
+    --lift:0 1px 2px rgba(29,33,27,.07), 0 8px 22px -12px rgba(29,33,27,.22);
+    --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121510; --card:#1a1e17; --card-2:#22271e; --edge:#3d4636; --edge-soft:#283023;
+      --text:#e8ece4; --text-2:#a9b3a2; --text-3:#78836f;
+      --local:#5fcf9b; --branch:#eea066; --loan:#93a6f0; --mark:#e3c85a;
+      --local-bg:#173326; --branch-bg:#3a2717; --loan-bg:#1d2544; --mark-bg:#35300f;
+      --lift:0 1px 2px rgba(0,0,0,.4), 0 10px 26px -14px rgba(0,0,0,.7); }
+  }
+  :root[data-theme="dark"] { --bg:#121510; --card:#1a1e17; --card-2:#22271e; --edge:#3d4636; --edge-soft:#283023;
+    --text:#e8ece4; --text-2:#a9b3a2; --text-3:#78836f;
+    --local:#5fcf9b; --branch:#eea066; --loan:#93a6f0; --mark:#e3c85a;
+    --local-bg:#173326; --branch-bg:#3a2717; --loan-bg:#1d2544; --mark-bg:#35300f;
+    --lift:0 1px 2px rgba(0,0,0,.4), 0 10px 26px -14px rgba(0,0,0,.7); }
+  :root[data-theme="light"] { --bg:#f5f6f3; --card:#ffffff; --card-2:#eceee8; --edge:#c7ccc1; --edge-soft:#e2e5de;
+    --text:#1d211b; --text-2:#4b5347; --text-3:#7b8476;
+    --local:#2f7d5b; --branch:#b0632a; --loan:#4b62b8; --mark:#8f7a1c;
+    --local-bg:#e1f1e8; --branch-bg:#f8e7d8; --loan-bg:#e3e8f8; --mark-bg:#f4eed2;
+    --lift:0 1px 2px rgba(29,33,27,.07), 0 8px 22px -12px rgba(29,33,27,.22); }
+
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); font-size:15px; line-height:1.5; }
+  .page { max-width:1400px; margin:0 auto; padding:28px 22px 60px; }
+  .kicker { font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--text-3); margin:0 0 8px; }
+  h1 { margin:0 0 10px; font-size:clamp(24px,3vw,36px); line-height:1.12; letter-spacing:-.02em; font-weight:650; }
+  .lede { margin:0 0 20px; max-width:70ch; color:var(--text-2); }
+
+  .legend { display:flex; flex-wrap:wrap; gap:10px 20px; padding:12px 14px; margin-bottom:20px;
+    background:var(--card); border:1px solid var(--edge); border-radius:10px; box-shadow:var(--lift); }
+  .legend-title { flex:0 0 100%; font-family:var(--mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--text-3); }
+  .legend-item { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-2); }
+  .legend-item b { color:var(--text); font-weight:620; }
+  .swatch { width:30px; height:18px; border-radius:5px; flex:none; background:var(--card);
+    border:1px solid var(--edge); border-left:3px solid var(--text-3); }
+  .swatch.mark   { border-left-color:var(--mark);   background:var(--mark-bg); }
+  .swatch.local  { border-left-color:var(--local);  background:var(--local-bg); }
+  .swatch.branch { border-left-color:var(--branch); background:var(--branch-bg); }
+  .swatch.loan   { border-left-color:var(--loan);   background:var(--loan-bg); }
+  .swatch.choice { border-left-color:var(--text-2); border-style:dashed; }
+
+  .grid { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:22px; align-items:start; }
+  @media (max-width:1080px) { .grid { grid-template-columns:minmax(0,1fr); } }
+  .panel { background:var(--card); border:1px solid var(--edge); border-radius:10px; box-shadow:var(--lift); }
+  .panel-top { display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    padding:12px 14px; border-bottom:1px solid var(--edge-soft); }
+  .panel-top h2 { margin:0; font-size:13px; font-weight:620; letter-spacing:.04em; text-transform:uppercase; color:var(--text-2); }
+  .tip { font-family:var(--mono); font-size:11px; color:var(--text-3); }
+  .panel-top button { font:inherit; font-size:12px; padding:4px 10px; border-radius:6px;
+    border:1px solid var(--edge); background:var(--card-2); color:var(--text); cursor:pointer; }
+
+  #viewport { position:relative; overflow:auto; height:74vh; min-height:540px;
+    background:radial-gradient(circle at 1px 1px, var(--edge-soft) 1px, transparent 0) 0 0/20px 20px; }
+  #board { position:relative; width:960px; height:1150px; }
+  #wires { position:absolute; inset:0; width:960px; height:1150px; pointer-events:none; }
+  #wires path.wire { fill:none; stroke:var(--edge); stroke-width:1.6; }
+  #wires path.local  { stroke:var(--local);  stroke-width:2; }
+  #wires path.branch { stroke:var(--branch); stroke-width:2; }
+  #wires path.loan   { stroke:var(--loan);   stroke-width:2; }
+  #wires #tip-base path   { fill:var(--edge); }
+  #wires #tip-local path  { fill:var(--local); }
+  #wires #tip-branch path { fill:var(--branch); }
+  #wires #tip-loan path   { fill:var(--loan); }
+
+  /* Every node is exactly 220px wide and every summary exactly 72px tall (plus the
+     1px top border), so the authored wire coordinates hit the box edges exactly. */
+  .step { position:absolute; width:220px; background:var(--card); color:var(--text);
+    border:1px solid var(--edge); border-left:3px solid var(--text-3); border-radius:8px; box-shadow:var(--lift); }
+  .step[open] { z-index:30; }
+  .step > summary { list-style:none; cursor:pointer; height:72px; overflow:hidden;
+    padding:10px 12px 10px 28px; position:relative; user-select:none; }
+  .step > summary::-webkit-details-marker { display:none; }
+  .step > summary::before { content:"\203A"; position:absolute; left:11px; top:8px; font-size:15px; line-height:1.2;
+    color:var(--text-3); transition:transform .16s ease; transform-origin:50% 55%; }
+  .step[open] > summary::before { transform:rotate(90deg); }
+  .step > summary:focus-visible { outline:2px solid var(--mark); outline-offset:2px; border-radius:6px; }
+  .s-title { font-weight:620; font-size:13px; }
+  .s-sub { margin-top:3px; font-family:var(--mono); font-size:10.5px; color:var(--text-3); }
+  .s-wrap { display:grid; grid-template-rows:0fr; transition:grid-template-rows .24s cubic-bezier(.4,0,.2,1); }
+  .step[open] > .s-wrap { grid-template-rows:1fr; }
+  .s-wrap > .s-inner { overflow:hidden; min-height:0; }
+  .s-body { padding:10px 12px 12px 28px; border-top:1px solid var(--edge-soft); opacity:0; transition:opacity .18s ease .06s; }
+  .step[open] .s-body { opacity:1; }
+  .s-body p { margin:0 0 8px; font-size:13px; color:var(--text-2); }
+  .s-kicker { font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--text-3); margin-bottom:6px; }
+  .facts { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+  .facts li { font-family:var(--mono); font-size:11px; color:var(--text-2); padding-left:9px; border-left:2px solid var(--edge); }
+  .step.mark   { border-left-color:var(--mark);   background:var(--mark-bg); }
+  .step.local  { border-left-color:var(--local);  background:var(--local-bg); }
+  .step.branch { border-left-color:var(--branch); background:var(--branch-bg); }
+  .step.loan   { border-left-color:var(--loan);   background:var(--loan-bg); }
+  .step.choice { border-left-color:var(--text-2); border-style:dashed; border-left-style:solid; }
+  @media (prefers-reduced-motion:reduce) {
+    .step > summary::before, .s-wrap, .s-body { transition:none; }
+  }
+
+  /* Locked state is read from the DOM with :has(), not from a class set in the
+     toggle handler, because <details> fires toggle asynchronously. */
+  #board:not(:has(.step[open])) .step > summary { cursor:grab; }
+  #board:has(.step[open]) .step > summary { cursor:pointer; }
+
+  .side { display:flex; flex-direction:column; gap:16px; }
+  .est { padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .est label { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:13px; color:var(--text-2); }
+  .est input { width:76px; font:inherit; font-size:13px; padding:4px 6px; border-radius:6px;
+    border:1px solid var(--edge); background:var(--card-2); color:var(--text); text-align:right; }
+  .est table { border-collapse:collapse; width:100%; font-size:13px; }
+  .est td { padding:5px 4px; border-top:1px solid var(--edge-soft); }
+  .est td.num { text-align:right; font-family:var(--mono); }
+  .caveat { padding:12px 14px; font-size:12.5px; color:var(--text-2); }
+  .caveat b { color:var(--text); }
+</style>
+</head>
+<body>
+<div class="page">
+  <p class="kicker">Example process &middot; invented for this template</p>
+  <h1>Library hold request: how a reserved book reaches the hold shelf</h1>
+  <p class="lede">A reader reserves a title. Depending on where a copy is, it comes off the local shelf,
+    rides the van from another branch, or arrives on loan from a partner library. Open any step for
+    the detail. Drag a box to rearrange the chart while every step is closed.</p>
+
+  <div class="legend">
+    <div class="legend-title">How to read the boxes &middot; colour is where the copy comes from</div>
+    <div class="legend-item"><span class="swatch mark"></span><span><b>Milestone</b> the reader sees</span></div>
+    <div class="legend-item"><span class="swatch choice"></span><span><b>Decision</b> point</span></div>
+    <div class="legend-item"><span class="swatch local"></span><span><b>Local shelf</b> copy here</span></div>
+    <div class="legend-item"><span class="swatch branch"></span><span><b>Branch transfer</b> copy elsewhere in the system</span></div>
+    <div class="legend-item"><span class="swatch loan"></span><span><b>Partner loan</b> no copy in the system</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="panel-top">
+        <h2>The journey</h2>
+        <span class="tip">click a box to open it &middot; drag while all are closed</span>
+        <button type="button" id="resetLayout">Reset layout</button>
+      </div>
+      <div id="viewport">
+        <div id="board">
+          <svg id="wires" viewBox="0 0 960 1150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <marker id="tip-base" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+              <marker id="tip-local" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+              <marker id="tip-branch" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+              <marker id="tip-loan" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker>
+            </defs>
+            <path class="wire" data-from="request" data-to="lookup" marker-end="url(#tip-base)" d="M480,113 L480,170"/>
+            <path class="wire" data-from="lookup" data-to="where" marker-end="url(#tip-base)" d="M480,243 L480,300"/>
+            <path class="wire local" data-from="where" data-to="pull" marker-end="url(#tip-local)" d="M480,373 C480,401.5 180,401.5 180,430"/>
+            <path class="wire branch" data-from="where" data-to="transfer" marker-end="url(#tip-branch)" d="M480,373 L480,430"/>
+            <path class="wire loan" data-from="where" data-to="partner" marker-end="url(#tip-loan)" d="M480,373 C480,401.5 780,401.5 780,430"/>
+            <path class="wire local" data-from="pull" data-to="inspect" marker-end="url(#tip-local)" d="M180,503 L180,560"/>
+            <path class="wire branch" data-from="transfer" data-to="van" marker-end="url(#tip-branch)" d="M480,503 L480,560"/>
+            <path class="wire loan" data-from="partner" data-to="post" marker-end="url(#tip-loan)" d="M780,503 L780,560"/>
+            <path class="wire local" data-from="inspect" data-to="shelf" marker-end="url(#tip-local)" d="M180,633 C180,666.5 480,666.5 480,700"/>
+            <path class="wire branch" data-from="van" data-to="shelf" marker-end="url(#tip-branch)" d="M480,633 L480,700"/>
+            <path class="wire loan" data-from="post" data-to="shelf" marker-end="url(#tip-loan)" d="M780,633 C780,666.5 480,666.5 480,700"/>
+            <path class="wire" data-from="shelf" data-to="notify" marker-end="url(#tip-base)" d="M480,773 L480,830"/>
+            <path class="wire" data-from="notify" data-to="collected" marker-end="url(#tip-base)" d="M480,903 L480,960"/>
+            <path class="wire" data-from="collected" data-to="out" marker-end="url(#tip-base)" d="M480,1033 C480,1051.5 330,1051.5 330,1070"/>
+            <path class="wire" data-from="collected" data-to="release" marker-end="url(#tip-base)" d="M480,1033 C480,1051.5 630,1051.5 630,1070"/>
+          </svg>
+
+          <details class="step mark" data-id="request" style="left:370px;top:40px">
+            <summary><div class="s-title">Reader places a hold</div><div class="s-sub">online, phone or desk</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Milestone</div>
+              <p>The reader picks a title and a pickup branch. The request joins the queue for that title.</p>
+              <ul class="facts"><li>one hold per reader per title</li><li>pickup branch chosen up front</li></ul>
+            </div></div></div>
+          </details>
+
+          <details class="step" data-id="lookup" style="left:370px;top:170px">
+            <summary><div class="s-title">Catalogue lookup</div><div class="s-sub">which copies exist, where</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Automatic</div>
+              <p>The system lists every copy and its status: on the shelf, checked out, or in transit.</p>
+              <ul class="facts"><li>checked-out copies are skipped</li></ul>
+            </div></div></div>
+          </details>
+
+          <details class="step choice" data-id="where" style="left:370px;top:300px">
+            <summary><div class="s-title">Where is a free copy?</div><div class="s-sub">decides the route</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Decision</div>
+              <p>Prefer a copy at the pickup branch, then any branch in the system, then a partner library.</p>
+            </div></div></div>
+          </details>
+
+          <details class="step local" data-id="pull" style="left:70px;top:430px">
+            <summary><div class="s-title">Pull from shelf</div><div class="s-sub">daily pick list</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Local shelf</div>
+              <p>Staff work through a printed pick list once a day and take the copy off the shelf.</p>
+              <ul class="facts"><li>missing copy: hold returns to the lookup</li></ul>
+            </div></div></div>
+          </details>
+
+          <details class="step branch" data-id="transfer" style="left:370px;top:430px">
+            <summary><div class="s-title">Request a transfer</div><div class="s-sub">owning branch picks it</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Branch transfer</div>
+              <p>The branch that holds the copy gets the same pick list entry and bags it for the van.</p>
+            </div></div></div>
+          </details>
+
+          <details class="step loan" data-id="partner" style="left:670px;top:430px">
+            <summary><div class="s-title">Ask a partner library</div><div class="s-sub">loan request form</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Partner loan</div>
+              <p>A librarian sends a loan request. The partner decides whether to lend and for how long.</p>
+              <ul class="facts"><li>partner may decline: reader is told</li></ul>
+            </div></div></div>
+          </details>
+
+          <details class="step local" data-id="inspect" style="left:70px;top:560px">
+            <summary><div class="s-title">Check condition</div><div class="s-sub">pages, case, barcode</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Local shelf</div>
+              <p>A quick look for damage before the copy goes to a reader.</p>
+            </div></div></div>
+          </details>
+
+          <details class="step branch" data-id="van" style="left:370px;top:560px">
+            <summary><div class="s-title">Van delivery</div><div class="s-sub">scheduled runs</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Branch transfer</div>
+              <p>The bag rides the next van run to the pickup branch.</p>
+              <ul class="facts"><li>runs per week set in the estimator</li></ul>
+            </div></div></div>
+          </details>
+
+          <details class="step loan" data-id="post" style="left:670px;top:560px">
+            <summary><div class="s-title">Arrives by post</div><div class="s-sub">logged on receipt</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Partner loan</div>
+              <p>The parcel is logged in and given a temporary barcode for the loan period.</p>
+            </div></div></div>
+          </details>
+
+          <details class="step" data-id="shelf" style="left:370px;top:700px">
+            <summary><div class="s-title">Placed on hold shelf</div><div class="s-sub">labelled with the reader</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">All routes meet</div>
+              <p>The copy gets a slip with the reader's surname and a collect-by date.</p>
+            </div></div></div>
+          </details>
+
+          <details class="step mark" data-id="notify" style="left:370px;top:830px">
+            <summary><div class="s-title">Reader is notified</div><div class="s-sub">email or text</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Milestone</div>
+              <p>The reader learns the book is waiting and until when.</p>
+            </div></div></div>
+          </details>
+
+          <details class="step choice" data-id="collected" style="left:370px;top:960px">
+            <summary><div class="s-title">Collected in time?</div><div class="s-sub">collect-by date</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Decision</div>
+              <p>If the reader comes in before the collect-by date the copy is checked out. If not, it is released.</p>
+            </div></div></div>
+          </details>
+
+          <details class="step mark" data-id="out" style="left:220px;top:1070px">
+            <summary><div class="s-title">Checked out</div><div class="s-sub">hold complete</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Milestone</div>
+              <p>The hold closes and the normal loan period starts.</p>
+            </div></div></div>
+          </details>
+
+          <details class="step" data-id="release" style="left:520px;top:1070px">
+            <summary><div class="s-title">Released</div><div class="s-sub">next in queue, or shelf</div></summary>
+            <div class="s-wrap"><div class="s-inner"><div class="s-body">
+              <div class="s-kicker">Uncollected</div>
+              <p>The copy goes to the next reader in the queue, or back to circulation.</p>
+            </div></div></div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="panel">
+        <div class="panel-top"><h2>Estimator</h2><span class="tip">days until on the hold shelf</span></div>
+        <div class="est">
+          <label>Pick list runs every N days <input type="number" id="pickEvery" min="1" step="1" value="1"></label>
+          <label>Van runs per week <input type="number" id="vanPerWeek" min="1" max="7" step="1" value="2"></label>
+          <label>Partner turnaround, days <input type="number" id="partnerDays" min="1" step="1" value="10"></label>
+          <table>
+            <tr><td>Local shelf</td><td class="num" id="outLocal">1.0 days</td></tr>
+            <tr><td>Branch transfer</td><td class="num" id="outBranch">4.5 days</td></tr>
+            <tr><td>Partner loan</td><td class="num" id="outLoan">11.0 days</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="panel caveat">
+        <b>These numbers are invented.</b> This page is a template example; the inputs and the formula
+        (pick-list wait, plus the average wait for the next van, plus the partner's turnaround) illustrate
+        the pattern and describe no real library.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var NODE_W = 220;
+  var HEAD_H = 73;
+  var board = document.getElementById("board");
+  if (!board) return;
+  var steps = Array.prototype.slice.call(board.querySelectorAll(".step"));
+  var wires = Array.prototype.slice.call(document.querySelectorAll("#wires path.wire"));
+  var home = {};
+
+  function byId(id) { return board.querySelector('.step[data-id="' + id + '"]'); }
+  function pos(step) {
+    return { x: parseFloat(step.style.left) || 0, y: parseFloat(step.style.top) || 0 };
+  }
+  function anyOpen() { return !!board.querySelector(".step[open]"); }
+
+  function wirePath(a, b) {
+    var x1 = a.x + NODE_W / 2, y1 = a.y + HEAD_H;
+    var x2 = b.x + NODE_W / 2, y2 = b.y;
+    if (x1 === x2) return "M" + x1 + "," + y1 + " L" + x2 + "," + y2;
+    var mid = (y1 + y2) / 2;
+    return "M" + x1 + "," + y1 + " C" + x1 + "," + mid + " " + x2 + "," + mid + " " + x2 + "," + y2;
+  }
+
+  function redraw() {
+    wires.forEach(function (w) {
+      var a = byId(w.getAttribute("data-from")), b = byId(w.getAttribute("data-to"));
+      if (a && b) w.setAttribute("d", wirePath(pos(a), pos(b)));
+    });
+  }
+
+  steps.forEach(function (s) { home[s.getAttribute("data-id")] = { left: s.style.left, top: s.style.top }; });
+
+  var drag = null;
+  steps.forEach(function (step) {
+    var head = step.querySelector("summary");
+    head.addEventListener("pointerdown", function (e) {
+      if (anyOpen()) return;
+      var p = pos(step);
+      drag = { step: step, startX: e.clientX, startY: e.clientY, x: p.x, y: p.y, moved: false };
+      try { head.setPointerCapture(e.pointerId); } catch (err) { /* not supported */ }
+    });
+    head.addEventListener("pointermove", function (e) {
+      if (!drag || drag.step !== step) return;
+      var dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      drag.moved = true;
+      step.style.left = Math.max(0, Math.round(drag.x + dx)) + "px";
+      step.style.top = Math.max(0, Math.round(drag.y + dy)) + "px";
+      redraw();
+    });
+    head.addEventListener("pointerup", function () {
+      if (drag && drag.step === step && drag.moved) step.setAttribute("data-dragged", "1");
+      drag = null;
+    });
+    head.addEventListener("click", function (e) {
+      if (step.getAttribute("data-dragged")) { step.removeAttribute("data-dragged"); e.preventDefault(); }
+    });
+  });
+
+  document.getElementById("resetLayout").addEventListener("click", function () {
+    steps.forEach(function (s) {
+      var h = home[s.getAttribute("data-id")];
+      s.style.left = h.left; s.style.top = h.top;
+    });
+    redraw();
+  });
+
+  function num(id, fallback) {
+    var v = parseFloat(document.getElementById(id).value);
+    return isFinite(v) && v > 0 ? v : fallback;
+  }
+  function estimate() {
+    var pick = num("pickEvery", 1);
+    var vanGap = 7 / Math.min(7, num("vanPerWeek", 2));
+    var partner = num("partnerDays", 10);
+    var local = pick;
+    var branch = pick + vanGap;
+    var loan = 1 + partner;
+    document.getElementById("outLocal").textContent = local.toFixed(1) + " days";
+    document.getElementById("outBranch").textContent = branch.toFixed(1) + " days";
+    document.getElementById("outLoan").textContent = loan.toFixed(1) + " days";
+    return { local: local, branch: branch, loan: loan };
+  }
+  ["pickEvery", "vanPerWeek", "partnerDays"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", estimate);
+  });
+
+  redraw();
+  estimate();
+  window.__FLOWCHART__ = { redraw: redraw, estimate: estimate, anyOpen: anyOpen, NODE_W: NODE_W, HEAD_H: HEAD_H };
+})();
+</script>
+</body>
+</html>

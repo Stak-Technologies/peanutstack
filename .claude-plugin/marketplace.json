@@ -1,0 +1,50 @@
+{
+  "name": "peanutstack",
+  "owner": {
+    "name": "Stak Technologies, Inc."
+  },
+  "metadata": {
+    "description": "A stack of general-purpose Claude Code plugins: session continuity, fix batches, review pages, repo hygiene and agent lanes, plus the plan-to-prod planning workflow they build on."
+  },
+  "plugins": [
+    {
+      "name": "session-continuity",
+      "source": "./plugins/session-continuity",
+      "description": "Checkpoint and resume sessions, pause and resume background work, plain-language session briefings, automatic git-state breadcrumbs."
+    },
+    {
+      "name": "batch-fix",
+      "source": "./plugins/batch-fix",
+      "description": "Tiered and max-rigor fix batches, a shared-resource lock and a test-run guard."
+    },
+    {
+      "name": "review-artifacts",
+      "source": "./plugins/review-artifacts",
+      "description": "Tested HTML pages for review work: response pages, smoke-test checklists, interactive flowcharts, and a results brief for experiment series."
+    },
+    {
+      "name": "repo-hygiene",
+      "source": "./plugins/repo-hygiene",
+      "description": "Worktree and tmux audits, session cleanup, and shared ignored files across worktrees."
+    },
+    {
+      "name": "agent-lanes",
+      "source": "./plugins/agent-lanes",
+      "description": "Unattended Claude Code CLI lanes in tmux: a launcher that verifies auto mode and records the account, progress-versus-stall monitors, usage-threshold notices, pause/resume for every lane, and a phase-by-phase plan runner."
+    },
+    {
+      "name": "plan-to-prod",
+      "source": {
+        "source": "github",
+        "repo": "Stak-Technologies/plan-to-prod",
+        "sha": "61eae827cfb6fd7003284397e579e9d2b6957a21"
+      },
+      "description": "A plan-to-release workflow: look for existing code first, write a tested plan, have an independent agent attack it, build in short stages, then run a release gate. Listed here so dependencies on it install from this marketplace."
+    },
+    {
+      "name": "peanutstack",
+      "source": "./plugins/peanutstack",
+      "description": "Installs every plugin in this marketplace at once. It ships no code of its own."
+    }
+  ]
+}

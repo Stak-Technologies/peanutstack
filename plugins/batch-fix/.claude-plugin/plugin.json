@@ -1,0 +1,8 @@
+{
+  "name": "batch-fix",
+  "version": "0.1.0",
+  "description": "Work through a long list of fixes at the right weight: triage into small, medium and large tiers (or run every item through the full pipeline on request), plus a shared-resource lock and a test-run guard that will not report an unearned green.",
+  "author": { "name": "Stak Technologies, Inc." },
+  "license": "MIT",
+  "dependencies": ["plan-to-prod"]
+}

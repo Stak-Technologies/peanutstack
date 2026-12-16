@@ -1,0 +1,440 @@
+<title>RESPONSE ARTIFACT TITLE</title>
+<style>
+  :root{
+    --ground:#f7f7f5; --panel:#fff; --panel-2:#f1f1ee;
+    --ink:#1b1c1a; --ink-2:#4a4d47; --ink-3:#7c8078;
+    --rule:#dedfd9; --rule-2:#c9cbc3;
+    --accent:#a8641a; --accent-soft:#f5e7d5; --on-accent:#fff;
+    --ok:#2f6b45; --ok-soft:#e2efe6;
+    --warn:#8a6a00; --warn-soft:#f5eed2;
+    --crit:#9b2f2f; --crit-soft:#f6e2e0;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --ground:#14161a; --panel:#1b1e23; --panel-2:#22262c;
+    --ink:#eceef0; --ink-2:#b3b9c0; --ink-3:#848c95;
+    --rule:#2c3138; --rule-2:#3a4048;
+    --accent:#e0a355; --accent-soft:#3a2c17; --on-accent:#14161a;
+    --ok:#79c99a; --ok-soft:#1c3327;
+    --warn:#dcc06a; --warn-soft:#332e14;
+    --crit:#e88b84; --crit-soft:#3a1f1d;
+  }}
+  :root[data-theme="dark"]{
+    --ground:#14161a; --panel:#1b1e23; --panel-2:#22262c;
+    --ink:#eceef0; --ink-2:#b3b9c0; --ink-3:#848c95;
+    --rule:#2c3138; --rule-2:#3a4048;
+    --accent:#e0a355; --accent-soft:#3a2c17; --on-accent:#14161a;
+    --ok:#79c99a; --ok-soft:#1c3327;
+    --warn:#dcc06a; --warn-soft:#332e14;
+    --crit:#e88b84; --crit-soft:#3a1f1d;
+  }
+  :root[data-theme="light"]{
+    --ground:#f7f7f5; --panel:#fff; --panel-2:#f1f1ee;
+    --ink:#1b1c1a; --ink-2:#4a4d47; --ink-3:#7c8078;
+    --rule:#dedfd9; --rule-2:#c9cbc3;
+    --accent:#a8641a; --accent-soft:#f5e7d5; --on-accent:#fff;
+    --ok:#2f6b45; --ok-soft:#e2efe6;
+    --warn:#8a6a00; --warn-soft:#f5eed2;
+    --crit:#9b2f2f; --crit-soft:#f6e2e0;
+  }
+  *{box-sizing:border-box}
+  body{background:var(--ground);color:var(--ink);font-family:var(--sans);line-height:1.55;margin:0}
+  .wrap{max-width:60rem;margin:0 auto;padding:2.5rem 1.25rem 7rem;display:flex;flex-direction:column;gap:2rem}
+  .eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+  h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.15;margin:.35rem 0 0;letter-spacing:-.02em;text-wrap:balance;font-weight:650}
+  h2{font-size:1.15rem;margin:0;letter-spacing:-.01em;font-weight:620}
+  h3{font-size:.95rem;margin:0;font-weight:620}
+  p{margin:.5rem 0;color:var(--ink-2);max-width:66ch}
+  code{font-family:var(--mono);font-size:.85em;background:var(--panel-2);padding:.1em .35em;border-radius:3px;border:1px solid var(--rule)}
+  section{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:1.4rem 1.5rem;display:flex;flex-direction:column;gap:.9rem}
+  .sec-head{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap;border-bottom:1px solid var(--rule);padding-bottom:.7rem}
+  .pill{font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;padding:.2em .55em;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+  .p-crit{background:var(--crit-soft);color:var(--crit);border-color:var(--crit)}
+  .p-warn{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+  .p-ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}
+  .p-info{background:var(--panel-2);color:var(--ink-3);border-color:var(--rule-2)}
+  table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--rule)}
+  th{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);font-weight:500}
+  .scroll{overflow-x:auto}
+  .q{background:var(--panel-2);border:1px solid var(--rule-2);border-radius:8px;padding:1.1rem 1.2rem;display:flex;flex-direction:column;gap:.7rem}
+  .q.blocking{border-color:var(--accent);background:var(--accent-soft)}
+  .opts{display:flex;flex-direction:column;gap:.4rem}
+  label.opt{display:flex;gap:.6rem;align-items:flex-start;cursor:pointer;font-size:.9rem;color:var(--ink);padding:.35rem .5rem;border-radius:6px;border:1px solid transparent}
+  label.opt:hover{background:var(--panel);border-color:var(--rule)}
+  label.opt input{margin-top:.28rem;accent-color:var(--accent);flex:none}
+  textarea{width:100%;min-height:3.2rem;font-family:var(--sans);font-size:.88rem;padding:.55rem .65rem;border-radius:6px;border:1px solid var(--rule-2);background:var(--panel);color:var(--ink);resize:vertical}
+  textarea:focus,label.opt:focus-within,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  #freeform{min-height:7rem}
+  .bar{position:sticky;bottom:0;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:.9rem 1.1rem;display:flex;gap:.9rem;align-items:center;flex-wrap:wrap;box-shadow:0 -2px 14px rgba(0,0,0,.09)}
+  .progress{flex:1;min-width:9rem;height:6px;background:var(--panel-2);border-radius:3px;overflow:hidden;border:1px solid var(--rule)}
+  .progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .25s ease}
+  button{font-family:var(--sans);font-size:.88rem;font-weight:560;padding:.55rem 1rem;border-radius:7px;border:1px solid var(--rule-2);background:var(--panel-2);color:var(--ink);cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  button:hover{border-color:var(--accent)}
+  .count{font-family:var(--mono);font-size:.78rem;color:var(--ink-3)}
+  .quiet{color:var(--ink-3);font-size:.82rem}
+  ul{margin:.4rem 0;padding-left:1.1rem;color:var(--ink-2);font-size:.9rem}
+  li{margin:.25rem 0}
+  /* Manual-copy escape hatch: shown only when programmatic copy cannot be confirmed. */
+  #manual{display:none;flex-direction:column;gap:.5rem;margin-top:.8rem}
+  #manual.show{display:flex}
+  #manualText{min-height:11rem;font-family:var(--mono);font-size:.78rem}
+  /* No-JS notice. Visible by default; init() hides it. A viewer that does not
+     execute scripts (Quick Look, chat side-panel preview) shows this instead of
+     an empty, dead-looking shell. */
+  .nojs{border:1px solid var(--accent);background:var(--accent-soft);color:var(--ink);
+    border-radius:9px;padding:.9rem 1.05rem;font-size:.9rem;line-height:1.5}
+  .nojs b{font-weight:660}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow" id="eyebrow">EYEBROW</div>
+    <h1 id="title">HEADLINE</h1>
+  </header>
+
+  <!-- Visible ONLY when scripts have not run. init() hides it. A preview pane
+       that does not execute JavaScript would otherwise show a dead shell. -->
+  <div id="nojs" class="nojs">
+    <b>This page is interactive.</b> It is showing as a flat preview because scripts are not
+    running here &mdash; a Quick Look or a chat side-panel preview will do that.
+    <b>Open it in a browser</b> (double-click the file, or use the shared link) to see the
+    page and record your answers.
+  </div>
+
+  <!-- CONTENT SECTIONS GO HERE (findings, tables, context). Static markup is fine. -->
+  <div id="content"></div>
+
+  <!-- Questions render here from DATA -->
+  <section>
+    <div class="sec-head">
+      <h2 id="qHeading">Your calls</h2>
+      <span class="count" id="counter">Open in a browser to answer</span>
+    </div>
+    <div id="questions"><p class="quiet" id="qFallback">The questions appear once this
+      page is open in a browser.</p></div>
+  </section>
+
+  <!-- Free-form notes: REQUIRED on every response artifact. -->
+  <section>
+    <div class="sec-head">
+      <h2>Anything else</h2>
+      <span class="pill p-info">free-form</span>
+    </div>
+    <p style="margin:0">Comments that do not belong to any question above &mdash; objections,
+    missing context, things to do next, or a correction to how a question was framed.
+    This is included in the export.</p>
+    <textarea id="freeform" placeholder="Free-form notes..."></textarea>
+  </section>
+
+  <div class="bar">
+    <div class="progress"><i id="pbar"></i></div>
+    <span class="count" id="pcount">&mdash;</span>
+    <button id="copy" class="primary">Copy answers</button>
+    <button id="dl">Download</button>
+  </div>
+
+  <div id="manual">
+    <p class="quiet" style="margin:0" id="manualMsg">Automatic copy was blocked. The text is
+    selected below &mdash; press Cmd+C (or Ctrl+C) to copy it.</p>
+    <textarea id="manualText" readonly></textarea>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   RESPONSE ARTIFACT HARNESS  -  do not hand-roll this per artifact.
+   Source of truth: template.html in the response-artifact skill folder.
+   Tested by:       test-harness.js in the same folder.
+   Only DATA, TITLE/EYEBROW and #content markup should change per artifact.
+   ========================================================================== */
+
+/* ---- per-artifact config: EDIT THIS ONLY ---------------------------------- */
+var STORAGE_KEY = 'response-artifact-CHANGE-ME';
+var EXPORT_TITLE = 'RESPONSE ARTIFACT TITLE';
+var DATA = [
+  {
+    id: 'example-question',
+    blocking: false,
+    heading: 'Example question',
+    help: 'Why this is being asked and what changes based on the answer.',
+    options: [
+      { value: 'option-a', label: 'Option A' },
+      { value: 'option-b', label: 'Option B' }
+    ]
+  }
+];
+/* -------------------------------------------------------------------------- */
+
+(function () {
+  'use strict';
+
+  function el(id) { return document.getElementById(id); }
+
+  /* Storage shim. `window.localStorage` can THROW on property access alone
+     (Safari, file:// Local File Restrictions) and setItem can throw on quota
+     or in private mode. Falling back to an in-memory object keeps autosave
+     working for the life of the page instead of taking the page down. */
+  var memStore = {};
+  var store = {
+    get: function (k) {
+      try {
+        var v = window.localStorage.getItem(k);
+        if (v !== null && v !== undefined) return v;
+      } catch (e) { /* unavailable - fall through to memory */ }
+      return Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null;
+    },
+    set: function (k, v) {
+      memStore[k] = v;
+      try { window.localStorage.setItem(k, v); } catch (e) { /* session-only */ }
+    }
+  };
+
+  /* ---- render questions from DATA ---------------------------------------- */
+  function render() {
+    var host = el('questions');
+    if (!host) return;
+    var html = '';
+    for (var i = 0; i < DATA.length; i++) {
+      var q = DATA[i];
+      html += '<div class="q' + (q.blocking ? ' blocking' : '') + '" data-q="' + q.id + '"'
+           +  ' style="margin-bottom:.9rem">';
+      html += '<h3>' + (i + 1) + '. ' + q.heading
+           +  (q.blocking ? ' <span class="pill p-crit">blocking</span>' : '') + '</h3>';
+      if (q.help) { html += '<p style="margin:0">' + q.help + '</p>'; }
+      html += '<div class="opts">';
+      for (var j = 0; j < q.options.length; j++) {
+        var o = q.options[j];
+        html += '<label class="opt"><input type="radio" name="' + q.id + '" value="'
+             +  o.value + '"><span>' + o.label + '</span></label>';
+      }
+      html += '</div><textarea placeholder="Notes"></textarea></div>';
+    }
+    host.innerHTML = html;
+  }
+
+  /* ---- state -------------------------------------------------------------- */
+  function qNodes() {
+    return Array.prototype.slice.call(document.querySelectorAll('.q[data-q]'));
+  }
+
+  function collect() {
+    var out = { answers: {}, freeform: '' };
+    qNodes().forEach(function (d) {
+      var sel = d.querySelector('input:checked');
+      var ta = d.querySelector('textarea');
+      out.answers[d.getAttribute('data-q')] = {
+        choice: sel ? sel.value : '',
+        note: ta ? (ta.value || '') : ''
+      };
+    });
+    var ff = el('freeform');
+    out.freeform = ff ? (ff.value || '') : '';
+    return out;
+  }
+
+  function answeredCount() {
+    var n = 0;
+    qNodes().forEach(function (d) { if (d.querySelector('input:checked')) n++; });
+    return n;
+  }
+
+  function refresh() {
+    var total = qNodes().length;
+    var n = answeredCount();
+    var pct = total ? (n / total * 100) : 0;
+    var pbar = el('pbar'); if (pbar) pbar.style.width = pct + '%';
+    var pc = el('pcount'); if (pc) pc.textContent = n + '/' + total;
+    var c = el('counter'); if (c) c.textContent = n + ' of ' + total + ' answered';
+    store.set(STORAGE_KEY, JSON.stringify(collect()));
+  }
+
+  function restore() {
+    var raw = store.get(STORAGE_KEY);
+    if (!raw) return;
+    var data; try { data = JSON.parse(raw); } catch (e) { return; }
+    if (!data || !data.answers) return;
+    qNodes().forEach(function (d) {
+      var v = data.answers[d.getAttribute('data-q')];
+      if (!v) return;
+      if (v.choice) {
+        var r = d.querySelector('input[value="' + v.choice + '"]');
+        if (r) r.checked = true;
+      }
+      var ta = d.querySelector('textarea');
+      if (ta && v.note) ta.value = v.note;
+    });
+    var ff = el('freeform');
+    if (ff && data.freeform) ff.value = data.freeform;
+  }
+
+  /* ---- export ------------------------------------------------------------- */
+  /* ONE function builds the payload. Keep it that way: a later move from
+     copy-paste to another transport then swaps the transport, not the document. */
+  function asText() {
+    var d = collect();
+    var lines = [EXPORT_TITLE, 'ANSWERS', ''];
+    for (var i = 0; i < DATA.length; i++) {
+      var q = DATA[i];
+      var a = d.answers[q.id] || { choice: '', note: '' };
+      lines.push((i + 1) + '. ' + q.heading);
+      lines.push('   answer: ' + (a.choice || '(none)'));
+      if (a.note) lines.push('   notes : ' + a.note);
+      lines.push('');
+    }
+    lines.push('FREE-FORM NOTES');
+    lines.push(d.freeform ? d.freeform : '(none)');
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  /* ---- clipboard ----------------------------------------------------------
+     Ordering is deliberate and is the whole point of this harness.
+     1. execCommand FIRST: synchronous, runs inside the user gesture, and returns
+        a boolean that can be trusted. The async Clipboard API can lose gesture context
+        in a sandboxed iframe and then neither resolve NOR reject - a silent
+        failure that looks exactly like "the button does nothing".
+     2. navigator.clipboard second, as an upgrade, guarded by a timeout so a
+        never-settling promise cannot strand the click.
+     3. If neither is CONFIRMED, reveal a selected textarea. Copy must never fail
+        silently: the user always gets a way to obtain the text.                */
+  function execCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    var ok = false;
+    try {
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      ok = document.execCommand('copy');
+    } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return !!ok;
+  }
+
+  function showManual(text, msg) {
+    var box = el('manual'), t = el('manualText'), m = el('manualMsg');
+    if (m && msg) m.textContent = msg;
+    if (box) box.classList.add('show');
+    if (t) {
+      t.value = text;
+      try { t.focus(); t.select(); } catch (e) {}
+      try { t.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+  }
+
+  function hideManual() {
+    var box = el('manual');
+    if (box) box.classList.remove('show');
+  }
+
+  function flash(msg) {
+    var b = el('copy'); if (!b) return;
+    var old = b.getAttribute('data-label') || b.textContent;
+    b.setAttribute('data-label', old);
+    b.textContent = msg;
+    setTimeout(function () { b.textContent = b.getAttribute('data-label') || old; }, 1800);
+  }
+
+  function doCopy() {
+    var text = asText();
+    if (execCopy(text)) { hideManual(); flash('Copied'); return; }
+    var clip = null;
+    try { clip = (navigator && navigator.clipboard) || null; } catch (e) { clip = null; }
+    if (clip && clip.writeText) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (!settled) { settled = true; showManual(text, 'Automatic copy timed out. The text is selected below - press Cmd+C (or Ctrl+C).'); }
+      }, 1200);
+      try {
+        clip.writeText(text).then(function () {
+          if (settled) return; settled = true; clearTimeout(timer); hideManual(); flash('Copied');
+        }, function () {
+          if (settled) return; settled = true; clearTimeout(timer);
+          showManual(text, 'Automatic copy was blocked. The text is selected below - press Cmd+C (or Ctrl+C).');
+        });
+      } catch (e) {
+        if (!settled) { settled = true; clearTimeout(timer); showManual(text, 'Automatic copy was blocked. The text is selected below - press Cmd+C (or Ctrl+C).'); }
+      }
+      return;
+    }
+    showManual(text, 'This view blocks automatic copy. The text is selected below - press Cmd+C (or Ctrl+C).');
+  }
+
+  function doDownload() {
+    var text = asText();
+    var asked = false;
+    try {
+      var blob = new Blob([text], { type: 'text/plain' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (STORAGE_KEY || 'answers') + '.txt';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      asked = true;
+    } catch (e) { asked = false; }
+    /* `asked` only means the anchor was clicked. A sandboxed viewer swallows
+       page-initiated downloads silently - no throw, no file - so success here
+       is NOT observable and must never be reported. Belt and braces: always
+       reveal the selectable text too, so there is a path that cannot fail. */
+    showManual(text, asked
+      ? 'Download started. If no file arrived, this view blocks downloads - the full text is selected below, press Cmd+C (or Ctrl+C).'
+      : 'Download was blocked. The text is selected below - press Cmd+C (or Ctrl+C).');
+  }
+
+  /* ---- wiring -------------------------------------------------------------
+     Both delegated AND direct listeners. Delegation alone can fail in
+     embedded contexts; direct binding alone misses re-rendered nodes.        */
+  function wire() {
+    document.addEventListener('change', refresh, true);
+    document.addEventListener('input', refresh, true);
+    qNodes().forEach(function (d) {
+      d.querySelectorAll('input[type="radio"]').forEach(function (r) {
+        r.addEventListener('click', refresh);
+        r.addEventListener('change', refresh);
+      });
+      var ta = d.querySelector('textarea');
+      if (ta) ta.addEventListener('input', refresh);
+    });
+    var ff = el('freeform'); if (ff) ff.addEventListener('input', refresh);
+    var c = el('copy'); if (c) c.addEventListener('click', doCopy);
+    var dl = el('dl'); if (dl) dl.addEventListener('click', doDownload);
+  }
+
+  /* Idempotent, and attempted from several angles on purpose.
+     A single `if (readyState==='loading') on DOMContentLoaded else init()` is NOT
+     safe here: an embedded host may inject this markup after DOMContentLoaded has
+     already fired (init never re-attempts) or run the script before the nodes
+     exist (init runs against an empty DOM and silently does nothing). Either one
+     leaves a dead page - no questions, no progress bar, no working buttons -
+     which is the failure this harness exists to prevent. So: try now,
+     try after the current task, and try on DOMContentLoaded; whichever fires
+     first wins and the rest are no-ops. */
+  var inited = false;
+  function init() {
+    if (inited) return;
+    var host = el('questions');
+    if (!host) return;                 // DOM not present yet - a later attempt will catch it
+    render();
+    if (!qNodes().length) return;      // render produced nothing - do not latch; retry later
+    var nj = el('nojs'); if (nj) nj.style.display = 'none';
+    restore(); wire(); refresh();
+    inited = true;
+  }
+
+  init();
+  if (typeof setTimeout === 'function') { setTimeout(init, 0); }
+  document.addEventListener('DOMContentLoaded', init);
+  window.addEventListener('load', init);
+
+  /* exposed for the harness test only */
+  window.__RA__ = { asText: asText, collect: collect, refresh: refresh,
+                    answeredCount: answeredCount, execCopy: execCopy, store: store };
+})();
+</script>

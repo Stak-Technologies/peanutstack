@@ -1,0 +1,18 @@
+{
+  "name": "agent-lanes",
+  "version": "0.2.0",
+  "description": "Run unattended Claude Code CLI sessions (lanes) in tmux: a launcher that verifies auto mode and records which account each lane runs on, two independent monitors that tell progress from a stall, a usage-threshold notifier, pause/resume for every lane at once, and a plan runner that builds, tests and reviews a plan phase by phase.",
+  "author": {
+    "name": "Stak Technologies, Inc."
+  },
+  "license": "MIT",
+  "keywords": [
+    "tmux",
+    "cli",
+    "lanes",
+    "monitoring",
+    "unattended",
+    "plans",
+    "orchestration"
+  ]
+}

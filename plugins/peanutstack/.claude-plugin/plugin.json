@@ -1,0 +1,20 @@
+{
+  "name": "peanutstack",
+  "version": "0.1.0",
+  "description": "Installs the whole peanutstack: session-continuity, batch-fix, review-artifacts, repo-hygiene, agent-lanes and plan-to-prod. It ships no code of its own.",
+  "author": {
+    "name": "Stak Technologies, Inc."
+  },
+  "license": "MIT",
+  "keywords": [
+    "bundle"
+  ],
+  "dependencies": [
+    "session-continuity",
+    "batch-fix",
+    "review-artifacts",
+    "repo-hygiene",
+    "agent-lanes",
+    "plan-to-prod"
+  ]
+}

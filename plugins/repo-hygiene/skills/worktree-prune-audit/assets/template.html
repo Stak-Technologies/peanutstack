@@ -1,0 +1,816 @@
+<!--
+  Report template for the worktree-prune-audit skill. scripts/render_audit.py
+  fills it from the scan's audit.json; nothing here is filled in by hand.
+
+  What the renderer does:
+    - removes this comment;
+    - replaces everything from the "REPEAT FOR EACH REPO" comment to the end
+      of the "END REPEAT-FOR-EACH-REPO" comment with one <section class="repo">
+      per scanned repo (the example section between them only shows the
+      markup);
+    - replaces the placeholders REPO_A &amp; REPO_B, DATE, TRUNK, N_PRUNE,
+      N_FLAG, N_KEEP and N_GB, and the bracketed "[Add any caveats here ...]"
+      sentence in the .method paragraph.
+  Keep those two marker comments and the placeholders spelled as they are.
+
+  Row markup the script at the bottom depends on (change the renderer and
+  this file together):
+    - <tr data-id="<repo-name>/<short-slug>">: a short, stable, unique id:
+      the repo's folder name, a slash, then the worktree folder name without
+      a leading "<repo-name>-" (worktree "app-login-fix" of repo "app" gives
+      "app/login-fix"). The row's <textarea data-id="..."> repeats it
+      exactly; notes and highlighting are keyed on it.
+    - prune rows: a checkbox with data-kb (the worktree's size in KB, summed
+      into the "reclaimable" cell and the live "freed" meter) and data-cmd
+      (the full removal command, HTML-escaped):
+        cd <repo> &amp;&amp; git worktree remove <path> [&amp;&amp; git branch -d <branch>]
+      No branch clause for a detached worktree. Never -D: plain -d is git's
+      own check that the branch is merged.
+    - .path cell: the worktree name, <span class="branch"> (the branch, or
+      "detached · <short-sha>") and <span class="work"> (one plain-language
+      sentence on what the branch built; see SKILL.md step 3).
+    - .evidence cell: why the row has this verdict.
+    - .verdict cell: <span class="chip prune|flag|keep">.
+    - .notes cell: <textarea class="noterow" data-id="..." rows="2">.
+    - flag and keep rows: <tr class="dim" data-id="...">, no checkbox cell
+      and no leading <th></th>; a keep row's second column is headed "why".
+-->
+<title>Worktree Prune Audit — REPO_A &amp; REPO_B</title>
+<style>
+  :root {
+    --ink: #181c22;
+    --paper: #f3f1ec;
+    --paper-raised: #ffffff;
+    --line: rgba(24,28,34,0.13);
+    --line-strong: rgba(24,28,34,0.22);
+    --text: #20242b;
+    --text-dim: #5b6270;
+    --text-faint: #8b93a1;
+    --accent: #2c5f63;
+    --accent-soft: rgba(44,95,99,0.10);
+    --accent-line: rgba(44,95,99,0.35);
+    --ok: #4b7a4f;
+    --ok-soft: rgba(75,122,79,0.12);
+    --ok-line: rgba(75,122,79,0.35);
+    --keep: #3f6899;
+    --keep-soft: rgba(63,104,153,0.12);
+    --keep-line: rgba(63,104,153,0.35);
+    --flag: #a9741e;
+    --flag-soft: rgba(169,116,30,0.14);
+    --flag-line: rgba(169,116,30,0.4);
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color-scheme: light;
+  }
+  /* Guarded with :not([data-theme="light"]) so an explicit light theme set on
+     the root element wins over a dark OS setting. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink: #e9e7e1;
+      --paper: #13161b;
+      --paper-raised: #1a1e25;
+      --line: rgba(233,231,225,0.13);
+      --line-strong: rgba(233,231,225,0.24);
+      --text: #e3e1db;
+      --text-dim: #9aa1ad;
+      --text-faint: #6c7480;
+      --accent: #63aeb2;
+      --accent-soft: rgba(99,174,178,0.14);
+      --accent-line: rgba(99,174,178,0.4);
+      --ok: #7fb87f;
+      --ok-soft: rgba(127,184,127,0.14);
+      --ok-line: rgba(127,184,127,0.4);
+      --keep: #85acdb;
+      --keep-soft: rgba(133,172,219,0.14);
+      --keep-line: rgba(133,172,219,0.4);
+      --flag: #dba656;
+      --flag-soft: rgba(219,166,86,0.16);
+      --flag-line: rgba(219,166,86,0.45);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink: #e9e7e1; --paper: #13161b; --paper-raised: #1a1e25;
+    --line: rgba(233,231,225,0.13); --line-strong: rgba(233,231,225,0.24);
+    --text: #e3e1db; --text-dim: #9aa1ad; --text-faint: #6c7480;
+    --accent: #63aeb2; --accent-soft: rgba(99,174,178,0.14); --accent-line: rgba(99,174,178,0.4);
+    --ok: #7fb87f; --ok-soft: rgba(127,184,127,0.14); --ok-line: rgba(127,184,127,0.4);
+    --keep: #85acdb; --keep-soft: rgba(133,172,219,0.14); --keep-line: rgba(133,172,219,0.4);
+    --flag: #dba656; --flag-soft: rgba(219,166,86,0.16); --flag-line: rgba(219,166,86,0.45);
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --ink: #181c22; --paper: #f3f1ec; --paper-raised: #ffffff;
+    --line: rgba(24,28,34,0.13); --line-strong: rgba(24,28,34,0.22);
+    --text: #20242b; --text-dim: #5b6270; --text-faint: #8b93a1;
+    --accent: #2c5f63; --accent-soft: rgba(44,95,99,0.10); --accent-line: rgba(44,95,99,0.35);
+    --ok: #4b7a4f; --ok-soft: rgba(75,122,79,0.12); --ok-line: rgba(75,122,79,0.35);
+    --keep: #3f6899; --keep-soft: rgba(63,104,153,0.12); --keep-line: rgba(63,104,153,0.35);
+    --flag: #a9741e; --flag-soft: rgba(169,116,30,0.14); --flag-line: rgba(169,116,30,0.4);
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14.5px;
+    line-height: 1.5;
+    padding: 0 0 96px 0;
+  }
+  ::selection { background: var(--accent-soft); }
+
+  a { color: var(--accent); }
+
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 40px 28px 0; }
+
+  header.top { margin-bottom: 28px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 7px; height: 7px;
+    border-radius: 1.5px;
+    background: var(--accent);
+    display: inline-block;
+    transform: rotate(45deg);
+  }
+  h1 {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 27px;
+    letter-spacing: -0.01em;
+    margin: 0 0 8px;
+    text-wrap: balance;
+  }
+  .lede {
+    color: var(--text-dim);
+    max-width: 68ch;
+    margin: 0 0 14px;
+  }
+  .lede code { font-family: var(--mono); font-size: 0.92em; background: var(--accent-soft); padding: 0.1em 0.4em; border-radius: 3px; }
+
+  .callout {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    border-radius: 8px;
+    padding: 11px 14px;
+    margin: 0 0 22px;
+    max-width: 68ch;
+  }
+  .callout .mark {
+    font-family: var(--mono);
+    color: var(--accent);
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .callout p { margin: 0; color: var(--text); font-size: 13.5px; }
+  .callout code { font-family: var(--mono); font-size: 0.92em; background: var(--paper-raised); padding: 0.1em 0.4em; border-radius: 3px; }
+
+  .summary-strip {
+    display: flex;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .summary-cell {
+    flex: 1;
+    background: var(--paper-raised);
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .summary-cell .num {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .summary-cell .label {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    letter-spacing: 0.02em;
+  }
+  .summary-cell.prune .num { color: var(--ok); }
+  .summary-cell.flag .num { color: var(--flag); }
+  .summary-cell.keep .num { color: var(--keep); }
+  .summary-cell.space .num { color: var(--accent); }
+
+  .method {
+    font-size: 12.5px;
+    color: var(--text-faint);
+    margin: 10px 0 34px;
+    max-width: 78ch;
+  }
+
+  section.repo { margin-bottom: 40px; }
+  .repo-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding-bottom: 10px;
+    margin-bottom: 4px;
+    border-bottom: 1.5px solid var(--line-strong);
+  }
+  .repo-head h2 {
+    font-family: var(--mono);
+    font-size: 16.5px;
+    font-weight: 600;
+    margin: 0;
+  }
+  .repo-head .repo-tally {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  .group { margin: 18px 0; }
+  .group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .group-title {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .group.prune .group-title { color: var(--ok); }
+  .group.flag .group-title { color: var(--flag); }
+  .group.keep .group-title { color: var(--keep); }
+
+  .grouptool {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 3px 9px;
+    cursor: pointer;
+  }
+  .grouptool:hover { border-color: var(--line-strong); color: var(--text-dim); }
+
+  table { width: 100%; border-collapse: collapse; }
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  thead th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    font-weight: 500;
+    padding: 8px 12px;
+    background: var(--paper-raised);
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid var(--line); box-shadow: inset 3px 0 0 transparent; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--accent-soft); }
+  tbody tr.hasnote { box-shadow: inset 3px 0 0 var(--accent); }
+  td { padding: 9px 12px; vertical-align: top; }
+  td.ck { width: 30px; padding-right: 0; }
+  td.path {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  td.path .branch {
+    display: block;
+    color: var(--text-dim);
+    font-size: 11px;
+    margin-top: 2px;
+    white-space: normal;
+  }
+  td.path .work {
+    display: block;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-style: italic;
+    line-height: 1.4;
+    margin-top: 4px;
+    white-space: normal;
+    max-width: 34ch;
+  }
+  td.evidence {
+    color: var(--text-dim);
+    font-size: 12.5px;
+    max-width: 42ch;
+  }
+  td.verdict { white-space: nowrap; }
+  td.notes { min-width: 210px; width: 24%; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 20px;
+    border: 1px solid transparent;
+  }
+  .chip.prune { color: var(--ok); background: var(--ok-soft); border-color: var(--ok-line); }
+  .chip.flag { color: var(--flag); background: var(--flag-soft); border-color: var(--flag-line); }
+  .chip.keep { color: var(--keep); background: var(--keep-soft); border-color: var(--keep-line); }
+
+  input[type="checkbox"] {
+    width: 15px; height: 15px;
+    accent-color: var(--ok);
+    cursor: pointer;
+  }
+
+  textarea.noterow {
+    display: block;
+    width: 100%;
+    min-width: 190px;
+    font-family: var(--sans);
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--text);
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 6px 8px;
+    resize: vertical;
+  }
+  textarea.noterow::placeholder { color: var(--text-faint); }
+  textarea.noterow:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: var(--accent-line);
+  }
+
+  tr.dim td.evidence, tr.dim td.path, tr.dim td.verdict { opacity: 0.62; }
+
+  .footnote {
+    font-size: 11.5px;
+    color: var(--text-faint);
+    margin-top: 6px;
+  }
+
+  /* sticky action bar */
+  .actionbar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    background: var(--paper-raised);
+    border-top: 1px solid var(--line-strong);
+    padding: 12px 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 20;
+    box-shadow: 0 -6px 20px rgba(0,0,0,0.06);
+    flex-wrap: wrap;
+  }
+  .actionbar .count {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .actionbar .count b { font-weight: 700; }
+  .actionbar .count.sel b { color: var(--ok); }
+  .actionbar .count.note b { color: var(--accent); }
+  .btn {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--accent-line);
+    background: var(--accent-soft);
+    color: var(--accent);
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--accent-line); }
+  .btn:focus-visible, .grouptool:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .btn.ghost {
+    background: transparent;
+    border-color: var(--line-strong);
+    color: var(--text-dim);
+  }
+  .btn.ghost.active {
+    border-color: var(--accent-line);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .actionbar .spacer { flex: 1; }
+
+  .scriptpanel {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 28px 24px;
+    display: none;
+  }
+  .scriptpanel.open { display: block; }
+  .scriptpanel pre {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.6;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 18px 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .scriptpanel pre { background: #0c0e11; color: #e3e1db; } }
+  :root[data-theme="dark"] .scriptpanel pre { background: #0c0e11; color: #e3e1db; }
+  :root[data-theme="light"] .scriptpanel pre { background: var(--ink); color: var(--paper); }
+  .scriptpanel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .scriptpanel-head span { font-family: var(--mono); font-size: 11.5px; color: var(--text-faint); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    tbody tr, .btn, .grouptool { transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Worktree hygiene · DATE</div>
+    <h1>Prune audit — REPO_A &amp; REPO_B</h1>
+    <p class="lede">Every worktree of the scanned repos, checked against <code>origin/TRUNK</code>: are its commits upstream (ancestor, identical patches, or a merged pull request at this exact tip), is every uncommitted or ignored file regenerable or copied elsewhere, and is nothing running inside it. Nothing below was deleted; checked rows are proposals only.</p>
+
+    <div class="callout">
+      <span class="mark">＋</span>
+      <p>Add a note or question on any row — it saves in this browser as you type. When you're done, hit <b>Notes</b> then <b>Copy</b> at the bottom and paste the result back into the chat; rows you've annotated get a colored left edge so they're easy to find again.</p>
+    </div>
+
+    <div class="summary-strip">
+      <div class="summary-cell prune"><span class="num">N_PRUNE</span><span class="label">verified merged — safe to prune</span></div>
+      <div class="summary-cell flag"><span class="num">N_FLAG</span><span class="label">need your read first</span></div>
+      <div class="summary-cell space"><span class="num" id="reclaim">N_GB</span><span class="label">disk freed by removing all prune rows</span></div>
+      <div class="summary-cell keep"><span class="num">N_KEEP</span><span class="label">active — leave alone</span></div>
+    </div>
+    <p class="method">Each repo's main checkout (on <code>TRUNK</code>) is not a removable worktree and is excluded from these counts. "Prune" rows are pre-checked below — uncheck anything you'd rather keep before copying the removal script. [Add any caveats here, e.g. "gh was not signed in for one repo, so merged pull requests could not be checked there."]</p>
+  </header>
+
+  <!-- REPEAT FOR EACH REPO: render_audit.py writes one <section> like this example per scanned repo. -->
+  <section class="repo" id="repo-example">
+    <div class="repo-head">
+      <h2>REPO_A</h2>
+      <span class="repo-tally">N worktrees reviewed · N prune · N flag · N keep</span>
+    </div>
+
+    <div class="group prune">
+      <div class="group-head">
+        <span class="group-title">Prune — verified merged</span>
+        <button class="grouptool" data-scope="repo-example" data-kind="prune" data-action="all">select all</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th>worktree</th><th>evidence</th><th>verdict</th><th>your notes</th></tr></thead>
+          <tbody data-group="repo-example-prune">
+            <!-- EXAMPLE ROW (prune, named branch) -->
+            <tr data-id="example/example-slug">
+              <td class="ck"><input type="checkbox" checked data-cmd="cd /absolute/path/to/repo &amp;&amp; git worktree remove ../worktree-dir-name &amp;&amp; git branch -d the/branch/name"></td>
+              <td class="path">worktree-dir-name<span class="branch">the/branch/name</span><span class="work">One plain-language sentence describing what this branch actually built, synthesized from its real commit log.</span></td>
+              <td class="evidence">Branch tip is an ancestor of origin/TRUNK.</td>
+              <td class="verdict"><span class="chip prune">prune</span></td>
+              <td class="notes"><textarea class="noterow" data-id="example/example-slug" rows="2" placeholder="note or question…"></textarea></td>
+            </tr>
+            <!-- EXAMPLE ROW (prune, detached HEAD) — note: no branch-delete in data-cmd, "detached · <short-sha>" in the branch span -->
+            <tr data-id="example/example-detached">
+              <td class="ck"><input type="checkbox" checked data-cmd="cd /absolute/path/to/repo &amp;&amp; git worktree remove .claude/worktrees/some-detached-dir"></td>
+              <td class="path">some-detached-dir<span class="branch">detached · a1b2c3d4</span><span class="work">What this checkpoint actually contains (e.g. an old snapshot of another live branch's history, or a specific hotfix) — say plainly if it's stale/superseded.</span></td>
+              <td class="evidence">Commit confirmed an ancestor of origin/TRUNK.</td>
+              <td class="verdict"><span class="chip prune">prune</span></td>
+              <td class="notes"><textarea class="noterow" data-id="example/example-detached" rows="2" placeholder="note or question…"></textarea></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="group flag">
+      <div class="group-head"><span class="group-title">Needs your read — no checkbox</span></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>worktree</th><th>evidence</th><th>verdict</th><th>your notes</th></tr></thead>
+          <tbody>
+            <!-- EXAMPLE ROW (flag) — no checkbox column, no data-cmd; state exactly what needs resolving -->
+            <tr class="dim" data-id="example/example-flagged">
+              <td class="path">worktree-dir-name<span class="branch">the/branch/name</span><span class="work">What this branch built.</span></td>
+              <td class="evidence"><b>N uncommitted files</b> / real unmerged commits with no PR found / split cross-repo state / etc. — state the SPECIFIC question the user needs to answer.</td>
+              <td class="verdict"><span class="chip flag">flag</span></td>
+              <td class="notes"><textarea class="noterow" data-id="example/example-flagged" rows="2" placeholder="note or question…"></textarea></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="group keep">
+      <div class="group-head"><span class="group-title">Keep — active, leave alone</span></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>worktree</th><th>why</th><th>verdict</th><th>your notes</th></tr></thead>
+          <tbody>
+            <!-- EXAMPLE ROW (keep) — same shape as flag rows; "why" column explains the rationale for inaction, not proof of safety -->
+            <tr class="dim" data-id="example/example-keep">
+              <td class="path">worktree-dir-name<span class="branch">the/branch/name</span><span class="work">What this branch is actively building.</span></td>
+              <td class="evidence">Active development — recent commits / work the user said is still in progress / needed by the current session.</td>
+              <td class="verdict"><span class="chip keep">keep</span></td>
+              <td class="notes"><textarea class="noterow" data-id="example/example-keep" rows="2" placeholder="note or question…"></textarea></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <!-- END REPEAT-FOR-EACH-REPO block. data-scope on the "select all" button and
+       the section id must be unique per repo: use repo-<repo folder name>,
+       which is what render_audit.py writes. -->
+</div>
+
+<div class="scriptpanel" id="scriptpanel">
+  <div class="scriptpanel-head">
+    <span id="panel-label">Generated from checked rows — review before running</span>
+  </div>
+  <pre id="scriptout"></pre>
+</div>
+
+<div class="actionbar">
+  <span class="count sel"><b id="selcount">0</b> checked · <b id="selspace">0 MB</b> freed</span>
+  <span class="count note"><b id="notecount">0</b> notes</span>
+  <div class="spacer"></div>
+  <button class="btn ghost" id="btn-script">Removal script</button>
+  <button class="btn ghost" id="btn-notes">Notes</button>
+  <button class="btn" id="btn-copy">Copy</button>
+</div>
+
+<script>
+  (function () {
+    var STORAGE_PREFIX = 'wtaudit:note:';
+    var allChecks = Array.prototype.slice.call(document.querySelectorAll('input[type="checkbox"][data-cmd]'));
+    var allNotes = Array.prototype.slice.call(document.querySelectorAll('textarea.noterow'));
+    var selcountEl = document.getElementById('selcount');
+    var selspaceEl = document.getElementById('selspace');
+    function fmtKb(kb) { return kb >= 1048576 ? (kb / 1048576).toFixed(1) + ' GB' : kb < 1024 ? kb + ' KB' : Math.round(kb / 1024) + ' MB'; }
+    function updateSpace() {
+      var kb = allChecks.filter(function (c) { return c.checked; })
+        .reduce(function (a, c) { return a + (parseInt(c.getAttribute('data-kb'), 10) || 0); }, 0);
+      if (selspaceEl) selspaceEl.textContent = fmtKb(kb);
+    }
+    var notecountEl = document.getElementById('notecount');
+    var panel = document.getElementById('scriptpanel');
+    var panelLabel = document.getElementById('panel-label');
+    var out = document.getElementById('scriptout');
+    var btnScript = document.getElementById('btn-script');
+    var btnNotes = document.getElementById('btn-notes');
+    var copyBtn = document.getElementById('btn-copy');
+    var mode = 'script';
+
+    function rowMeta(textarea) {
+      var tr = textarea.closest('tr');
+      var pathEl = tr.querySelector('.path');
+      var branchEl = tr.querySelector('.branch');
+      var chipEl = tr.querySelector('.chip');
+      var name = pathEl ? pathEl.firstChild.textContent.trim() : '(unknown)';
+      var branch = branchEl ? branchEl.textContent.trim() : '';
+      var verdict = chipEl ? chipEl.textContent.trim() : '';
+      return { name: name, branch: branch, verdict: verdict };
+    }
+
+    function updateNoteState(textarea) {
+      var tr = textarea.closest('tr');
+      var has = textarea.value.trim().length > 0;
+      tr.classList.toggle('hasnote', has);
+    }
+
+    function refreshNoteCount() {
+      var n = allNotes.filter(function (t) { return t.value.trim().length > 0; }).length;
+      notecountEl.textContent = n;
+    }
+
+    function renderScript() {
+      var checked = allChecks.filter(function (c) { return c.checked; });
+      selcountEl.textContent = checked.length;
+      updateSpace();
+      var lines = ['# Generated ' + new Date().toISOString().slice(0, 10) + ' — review each line before running', ''];
+      var lastRepo = null;
+      checked.forEach(function (c) {
+        var cmd = c.getAttribute('data-cmd');
+        // Group by the "cd <repo-root>" prefix so the script reads as one
+        // block per repo.
+        var m = cmd.match(/^cd (\S+)/);
+        var repo = m ? m[1] : '(unknown repo)';
+        if (repo !== lastRepo) {
+          lines.push('# --- ' + repo + ' ---');
+          lastRepo = repo;
+        }
+        lines.push(cmd.replace(/&amp;&amp;/g, '&&'));
+      });
+      out.textContent = lines.join('\n');
+      panelLabel.textContent = 'Removal script — generated from checked rows, review before running';
+    }
+
+    function renderNotes() {
+      var withNotes = allNotes
+        .map(function (t) { return { ta: t, val: t.value.trim() }; })
+        .filter(function (x) { return x.val.length > 0; });
+      notecountEl.textContent = withNotes.length;
+
+      if (withNotes.length === 0) {
+        out.textContent = '# No notes yet — type in the "your notes" column on any row.';
+        panelLabel.textContent = 'Notes export — nothing recorded yet';
+        return;
+      }
+
+      // Group the notes by the <section> each row lives in, labelled with
+      // that section's repo-head <h2> text.
+      var groups = {};
+      var order = [];
+      withNotes.forEach(function (x) {
+        var section = x.ta.closest('section.repo');
+        var label = section ? section.querySelector('.repo-head h2').textContent.trim() : 'unknown repo';
+        if (!groups[label]) { groups[label] = []; order.push(label); }
+        groups[label].push(x);
+      });
+
+      var lines = ['# Worktree notes — ' + new Date().toISOString().slice(0, 10), ''];
+      order.forEach(function (label) {
+        lines.push('## ' + label, '');
+        groups[label].forEach(function (x) {
+          var meta = rowMeta(x.ta);
+          lines.push('**' + meta.name + '** (' + meta.branch + ') — ' + meta.verdict);
+          x.val.split('\n').forEach(function (line) { lines.push('> ' + line); });
+          lines.push('');
+        });
+      });
+      out.textContent = lines.join('\n').replace(/\n+$/, '\n');
+      panelLabel.textContent = 'Notes export — ' + withNotes.length + ' row' + (withNotes.length === 1 ? '' : 's') + ' annotated, copy and paste back into the chat';
+    }
+
+    function renderCurrent() {
+      if (mode === 'script') renderScript(); else renderNotes();
+    }
+
+    function setMode(next) {
+      mode = next;
+      btnScript.classList.toggle('active', mode === 'script');
+      btnNotes.classList.toggle('active', mode === 'notes');
+      panel.classList.add('open');
+      renderCurrent();
+    }
+
+    // checkboxes
+    allChecks.forEach(function (c) {
+      c.addEventListener('change', function () {
+        selcountEl.textContent = allChecks.filter(function (x) { return x.checked; }).length;
+        updateSpace();
+        if (mode === 'script') renderScript();
+      });
+    });
+
+    // Group select-all. data-scope names EITHER a <section> id OR a
+    // <tbody data-group="..."> — resolving both means one section can hold
+    // several independently-togglable prune tables (e.g. "clean tree" vs
+    // "clean except linked files").
+    document.querySelectorAll('.grouptool').forEach(function (btn) {
+      var scope = btn.getAttribute('data-scope');
+      var container = document.getElementById(scope) ||
+                      document.querySelector('tbody[data-group="' + scope + '"]');
+      if (!container) return;
+      btn.addEventListener('click', function () {
+        var checks = allChecks.filter(function (c) { return container.contains(c); });
+        var allOn = checks.every(function (c) { return c.checked; });
+        checks.forEach(function (c) { c.checked = !allOn; });
+        btn.textContent = allOn ? 'select all' : 'deselect all';
+        selcountEl.textContent = allChecks.filter(function (x) { return x.checked; }).length;
+        updateSpace();
+        if (mode === 'script') renderScript();
+      });
+    });
+
+    // notes: load from localStorage, wire autosave
+    allNotes.forEach(function (ta) {
+      var id = ta.getAttribute('data-id');
+      try {
+        var saved = window.localStorage.getItem(STORAGE_PREFIX + id);
+        if (saved) ta.value = saved;
+      } catch (e) { /* storage unavailable — notes still work for this session */ }
+      updateNoteState(ta);
+
+      ta.addEventListener('input', function () {
+        try { window.localStorage.setItem(STORAGE_PREFIX + id, ta.value); } catch (e) {}
+        updateNoteState(ta);
+        refreshNoteCount();
+        if (mode === 'notes' && panel.classList.contains('open')) renderNotes();
+      });
+    });
+    refreshNoteCount();
+
+    btnScript.addEventListener('click', function () {
+      if (mode === 'script' && panel.classList.contains('open')) {
+        panel.classList.remove('open');
+        return;
+      }
+      setMode('script');
+    });
+    btnNotes.addEventListener('click', function () {
+      if (mode === 'notes' && panel.classList.contains('open')) {
+        panel.classList.remove('open');
+        return;
+      }
+      setMode('notes');
+    });
+
+    // Clipboard copy. The async Clipboard API is often blocked inside
+    // sandboxed iframes; when writeText rejects, fall back to
+    // execCommand('copy') through a temporary offscreen textarea, which
+    // performs a real copy in most sandboxed contexts. Selecting the text
+    // does not copy it, so selection is only the last resort and the button
+    // says so.
+    function legacyCopy(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function copyToClipboard(text, onOk, onFail) {
+      if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext !== false) {
+        navigator.clipboard.writeText(text).then(onOk, function () {
+          if (legacyCopy(text)) onOk(); else onFail();
+        });
+      } else if (legacyCopy(text)) {
+        onOk();
+      } else {
+        onFail();
+      }
+    }
+
+    copyBtn.addEventListener('click', function () {
+      panel.classList.add('open');
+      renderCurrent();
+      var text = out.textContent;
+      var old = copyBtn.textContent;
+      copyToClipboard(
+        text,
+        function () {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(function () { copyBtn.textContent = old; }, 1500);
+        },
+        function () {
+          copyBtn.textContent = "Couldn't copy — select manually";
+          var range = document.createRange();
+          range.selectNode(out);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+          setTimeout(function () { copyBtn.textContent = old; }, 2500);
+        }
+      );
+    });
+
+    btnScript.classList.add('active');
+    renderScript();
+  })();
+</script>

@@ -1,0 +1,19 @@
+{
+  "description": "Write a git-state breadcrumb before a context compaction and when a session ends.",
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/auto_checkpoint.py\" precompact", "timeout": 30 }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/auto_checkpoint.py\" sessionend", "timeout": 30 }
+        ]
+      }
+    ]
+  }
+}

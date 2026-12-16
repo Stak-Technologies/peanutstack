@@ -1,0 +1,1818 @@
+<meta charset="utf-8" />
+<title>REPLACE: smoke test title</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --ground: #f0f2f0;
+    --surface: #ffffff;
+    --surface-2: #e9ece9;
+    --ink: #16201e;
+    --ink-soft: #57635e;
+    --ink-faint: #8b968f;
+    --line: #d9ded9;
+    --line-strong: #c3cac2;
+    --accent: #235a6b;
+    --accent-ink: #ffffff;
+    --accent-soft: #e2eeef;
+    --accent-soft-line: #c6dee1;
+    --pass: #2e7a4c;
+    --pass-soft: #e3f1e7;
+    --partial: #9a6b12;
+    --partial-soft: #f6ecd9;
+    --fail: #b23a2e;
+    --fail-soft: #f8e6e3;
+    --focus: #235a6b;
+    --shadow: 0 1px 2px rgba(20, 30, 28, 0.06), 0 6px 20px -8px rgba(20, 30, 28, 0.18);
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #101716;
+    --surface: #16201e;
+    --surface-2: #1c2725;
+    --ink: #e7ece8;
+    --ink-soft: #93a099;
+    --ink-faint: #66716b;
+    --line: #283330;
+    --line-strong: #34423e;
+    --accent: #7ec3d0;
+    --accent-ink: #0c1f24;
+    --accent-soft: #17313a;
+    --accent-soft-line: #295562;
+    --pass: #5fc584;
+    --pass-soft: #163524;
+    --partial: #e0b558;
+    --partial-soft: #3a2f14;
+    --fail: #e4826f;
+    --fail-soft: #3a2018;
+    --focus: #7ec3d0;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #101716;
+      --surface: #16201e;
+      --surface-2: #1c2725;
+      --ink: #e7ece8;
+      --ink-soft: #93a099;
+      --ink-faint: #66716b;
+      --line: #283330;
+      --line-strong: #34423e;
+      --accent: #7ec3d0;
+      --accent-ink: #0c1f24;
+      --accent-soft: #17313a;
+      --accent-soft-line: #295562;
+      --pass: #5fc584;
+      --pass-soft: #163524;
+      --partial: #e0b558;
+      --partial-soft: #3a2f14;
+      --fail: #e4826f;
+      --fail-soft: #3a2018;
+      --focus: #7ec3d0;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code, .tok {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-soft-line);
+    color: var(--accent);
+    padding: 0.05em 0.4em;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  /* ---- runnable commands: click-to-copy ----------------------------------
+     A command is long, and it has to be READ in full before it is pasted into a
+     terminal — so unlike an inline `code` token it becomes its own block: the
+     text wraps (the base `code` rule's nowrap would clip it) and the copy button
+     sits at the end of the flow rather than floating over the text. */
+  .cmd {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin: 0.45rem 0;
+    padding: 0.5rem 0.55rem;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-soft-line);
+    border-left: 3px solid var(--accent);
+    border-radius: 5px;
+  }
+  .cmd code {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: none;
+    border: none;
+    padding: 0;
+    border-radius: 0;
+    white-space: pre-wrap;      /* overrides nowrap on the base `code` rule */
+    overflow-wrap: anywhere;    /* long paths/flags break instead of overflowing */
+    line-height: 1.5;
+  }
+  .copy-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1;
+    padding: 0.34rem 0.5rem;
+    color: var(--accent);
+    background: transparent;
+    border: 1px solid var(--accent-soft-line);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  .copy-btn:hover { border-color: var(--accent); }
+  .copy-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .copy-btn.copied { color: var(--pass); border-color: var(--pass); background: var(--pass-soft); }
+  .copy-btn.copy-failed { color: var(--ink-soft); border-color: var(--line-strong); }
+  .copy-label { letter-spacing: 0.04em; }
+  @media (max-width: 620px) { .copy-label { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .copy-btn { transition: none; } }
+
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  .eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  a { color: var(--accent); }
+
+  button {
+    font-family: var(--sans);
+    cursor: pointer;
+  }
+  button:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* ---------- layout ---------- */
+  .page {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 0;
+    min-height: 100vh;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  @media (max-width: 860px) {
+    .page { grid-template-columns: 1fr; }
+  }
+
+  .rail {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 28px 22px 22px;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  @media (max-width: 860px) {
+    .rail { position: relative; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
+  }
+
+  .rail-title h1 {
+    margin: 0 0 4px;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .rail-title .subtitle {
+    display: inline-block;
+    margin-top: 4px;
+  }
+
+  .progress-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .progress-count {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .progress-count .big {
+    font-family: var(--mono);
+    font-size: 1.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .progress-count .of {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+  }
+  .bar {
+    height: 8px;
+    border-radius: 5px;
+    background: var(--surface-2);
+    overflow: hidden;
+    display: flex;
+  }
+  .bar .seg-pass { background: var(--pass); height: 100%; }
+  .bar .seg-partial { background: var(--partial); height: 100%; }
+  .bar .seg-fail { background: var(--fail); height: 100%; }
+  .legend {
+    display: flex;
+    gap: 14px;
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+    flex-wrap: wrap;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot.pass { background: var(--pass); }
+  .dot.partial { background: var(--partial); }
+  .dot.fail { background: var(--fail); }
+  .dot.untested { background: var(--ink-faint); }
+
+  .rail-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rail-nav a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 0.85rem;
+    padding: 7px 8px;
+    border-radius: 6px;
+  }
+  .rail-nav a:hover { background: var(--surface-2); }
+  .rail-nav .navdots { display: flex; gap: 3px; flex-shrink: 0; }
+  .rail-nav .navdots .dot { width: 6px; height: 6px; }
+
+  .rail-actions {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .btn {
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-soft);
+    font-weight: 500;
+  }
+  .btn-ghost:hover { background: var(--surface-2); color: var(--ink); }
+
+  /* ---------- main content ---------- */
+  main { padding: 34px 40px 80px; min-width: 0; }
+  @media (max-width: 640px) { main { padding: 24px 18px 60px; } }
+
+  .intro {
+    max-width: 66ch;
+    margin-bottom: 30px;
+  }
+  .intro h1 { display: none; }
+  .callout {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 0 0 14px;
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+  }
+  .callout strong { color: var(--ink); }
+  .callout.warn { border-left-color: var(--fail); }
+  .callout ul { margin: 6px 0 0; padding-left: 18px; }
+  .callout li { margin: 4px 0; }
+
+  section.part { margin-bottom: 44px; scroll-margin-top: 20px; }
+  .part-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .part-head h2 {
+    margin: 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .part-sub {
+    color: var(--ink-soft);
+    font-size: 0.88rem;
+    margin: 0 0 20px;
+    max-width: 60ch;
+  }
+
+  .subgroup { margin-bottom: 22px; scroll-margin-top: 20px; }
+  .subgroup h3 {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink-soft);
+    margin: 0 0 10px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .subgroup h3 .refcount {
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+  }
+
+  .item {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 14px;
+    padding: 12px 14px 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    transition: border-color 0.15s ease;
+  }
+  .item::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 8px 0 0 8px;
+    background: var(--line-strong);
+  }
+  .item[data-status="pass"]::before { background: var(--pass); }
+  .item[data-status="partial"]::before { background: var(--partial); }
+  .item[data-status="fail"]::before { background: var(--fail); }
+  .item[data-status="pass"] { border-color: var(--pass-soft); }
+  .item[data-status="partial"] { border-color: var(--partial); background: var(--partial-soft); }
+  .item[data-status="fail"] { border-color: var(--fail); background: var(--fail-soft); }
+
+  .status-control {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    grid-row: 1 / 3;
+  }
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; }
+  .seg button {
+    border: none;
+    background: var(--surface);
+    color: var(--ink-soft);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    padding: 6px 8px;
+    border-right: 1px solid var(--line-strong);
+    line-height: 1;
+  }
+  .seg button:last-child { border-right: none; }
+  .seg button[aria-pressed="true"].s-pass { background: var(--pass); color: #fff; }
+  .seg button[aria-pressed="true"].s-partial { background: var(--partial); color: #fff; }
+  .seg button[aria-pressed="true"].s-fail { background: var(--fail); color: #fff; }
+  .seg button[aria-pressed="true"].s-untested { background: var(--surface-2); color: var(--ink); }
+  .seg button:hover:not([aria-pressed="true"]) { background: var(--surface-2); }
+
+  .item-text { font-size: 0.9rem; line-height: 1.55; align-self: center; }
+  .item-text b { font-weight: 700; }
+
+  .note-toggle {
+    justify-self: start;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--ink-faint);
+    background: none;
+    border: none;
+    padding: 2px 0;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+  }
+  .note-toggle:hover { color: var(--accent); }
+  .item[data-status="fail"] .note-toggle,
+  .item[data-status="partial"] .note-toggle { color: var(--fail); }
+
+  .note-wrap { grid-column: 2 / 3; display: none; }
+  .note-wrap.open { display: block; }
+  .item[data-status="fail"] .note-wrap,
+  .item[data-status="partial"] .note-wrap { display: block; }
+
+  textarea.note {
+    width: 100%;
+    min-height: 60px;
+    resize: vertical;
+    margin-top: 6px;
+    background: var(--ground);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  textarea.note::placeholder { color: var(--ink-faint); }
+
+  .note-caption {
+    font-size: 0.68rem;
+    color: var(--ink-faint);
+    margin-top: 3px;
+  }
+  .note-caption.err { color: var(--fail); }
+
+  /* ---------- dictation (speech-to-text) ---------- */
+  .note-field { position: relative; }
+  .note-field textarea.note { padding-right: 40px; }
+  .mic-btn {
+    position: absolute;
+    top: 12px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-faint);
+    padding: 0;
+  }
+  .mic-btn:hover { color: var(--accent); background: var(--surface-2); }
+  .mic-btn.listening {
+    color: #fff;
+    background: var(--fail);
+    animation: mic-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes mic-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(178, 58, 46, 0.45); }
+    50% { box-shadow: 0 0 0 6px rgba(178, 58, 46, 0); }
+  }
+  textarea.note.dictating { border-color: var(--fail); }
+  .no-stt .mic-btn { display: none; }
+  .no-stt .note-field textarea.note { padding-right: 10px; }
+
+  /* ---------- free-form findings ---------- */
+  .findings {
+    max-width: 66ch;
+    margin-top: 34px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+  .findings h2 {
+    font-size: 1.02rem;
+    margin: 0 0 6px;
+  }
+  .findings-help {
+    font-size: 0.8rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    margin: 0 0 10px;
+  }
+  #extraNotes {
+    width: 100%;
+    min-height: 170px;
+    resize: vertical;
+    background: var(--ground);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    padding: 10px 12px;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  #extraNotes::placeholder { color: var(--ink-faint); }
+  /* Reads as "has content" at a glance when scrolling past. */
+  #extraNotes:not(:placeholder-shown) { border-color: var(--ink-faint); }
+  /* The findings box reuses the item notes' .note-field + .mic-btn dictation pattern
+     above. It is not a `textarea.note`, so the two rules that key off that class need
+     an #extraNotes counterpart: room for the mic, and the red "listening" border.
+     `.no-stt .mic-btn { display: none }` already covers this button — the class lands
+     on <html>, so it scopes every mic on the page. */
+  .note-field #extraNotes { padding-right: 42px; }
+  .no-stt .note-field #extraNotes { padding-right: 12px; }
+  #extraNotes.dictating { border-color: var(--fail); }
+  .findings .mic-btn { top: 6px; right: 8px; }
+
+  footer.page-footer {
+    max-width: 66ch;
+    margin-top: 10px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+  }
+
+  /* ---------- export modal ---------- */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(10, 15, 14, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    width: min(720px, 100%);
+    max-height: 84vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .modal-head h2 { margin: 0; font-size: 1rem; }
+  .modal-head button { background: none; border: none; color: var(--ink-soft); font-size: 1.1rem; padding: 2px 6px; }
+  .modal-body { padding: 16px 18px; overflow-y: auto; }
+  .modal-body textarea {
+    width: 100%;
+    min-height: 320px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    background: var(--ground);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 12px;
+    white-space: pre;
+  }
+  .modal-foot {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    padding: 12px 18px;
+    border-top: 1px solid var(--line);
+  }
+  .copy-flash {
+    font-size: 0.78rem;
+    color: var(--pass);
+    align-self: center;
+    margin-right: auto;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .copy-flash.show { opacity: 1; }
+  .copy-flash.fail { color: var(--fail); }
+
+  /* ---------- screenshots (attach per item) ---------- */
+  .attach-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .attach-btn {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    padding: 4px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .attach-btn:hover { background: var(--surface-2); color: var(--ink); }
+  .attach-hint { font-size: 0.68rem; color: var(--ink-faint); }
+  .shots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .shots:empty { display: none; }
+  .shot {
+    position: relative;
+    width: 96px;
+    height: 96px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+  }
+  .shot img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
+  .shot .rm {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(20, 30, 28, 0.72);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+  .shot .rm:hover { background: var(--fail); }
+  .shot .cap {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 2px 5px;
+    font-size: 0.6rem;
+    color: #fff;
+    background: rgba(20, 30, 28, 0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .item.dragover { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .item.dragover::after {
+    content: "Drop image to attach";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.82rem;
+    font-weight: 700;
+    border-radius: 8px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* lightbox for viewing an attached screenshot full-size */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 15, 14, 0.86);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 60;
+    cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: var(--shadow); }
+
+  /* screenshots shown inside the export modal — right-click to save or drag out
+     (reliable even when the embedding sandbox blocks programmatic downloads) */
+  .export-hint { font-size: 0.76rem; color: var(--ink-soft); margin: 14px 0 6px; }
+  .export-shots { display: flex; flex-wrap: wrap; gap: 10px; }
+  .export-shots:empty { display: none; }
+  .export-shots figure { margin: 0; width: 120px; }
+  .export-shots img {
+    width: 120px;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid var(--line-strong);
+    display: block;
+    cursor: zoom-in;
+  }
+  .export-shots figcaption {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    color: var(--ink-faint);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #storageWarn {
+    display: none;
+    font-size: 0.72rem;
+    color: var(--fail);
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+
+  @media print {
+    .rail, .modal-backdrop, .lightbox { display: none !important; }
+  }
+</style>
+
+<div class="page">
+  <aside class="rail">
+    <div class="rail-title">
+      <!-- EDIT: eyebrow (small caps label), h1 (short title), and optional <code class="subtitle"> subtitle
+           (PR number / branch / ticket id — whatever anchors this checklist) -->
+      <div class="eyebrow">REPLACE: eyebrow label</div>
+      <h1>REPLACE: short title</h1>
+      <code class="subtitle">REPLACE: subtitle (or delete this line)</code>
+    </div>
+
+    <div class="progress-card">
+      <div class="progress-count">
+        <span class="big num" id="doneCount">0</span>
+        <span class="of">of <span class="num" id="totalCount">0</span> checked</span>
+      </div>
+      <div class="bar" role="img" aria-label="Progress: passed, partial, and failed items">
+        <div class="seg-pass" id="barPass" style="width:0%"></div>
+        <div class="seg-partial" id="barPartial" style="width:0%"></div>
+        <div class="seg-fail" id="barFail" style="width:0%"></div>
+      </div>
+      <div class="legend">
+        <span><i class="dot pass"></i><span class="num" id="legendPass">0</span> passed</span>
+        <span><i class="dot partial"></i><span class="num" id="legendPartial">0</span> partial</span>
+        <span><i class="dot fail"></i><span class="num" id="legendFail">0</span> failed</span>
+        <span><i class="dot untested"></i><span class="num" id="legendUntested">0</span> left</span>
+      </div>
+    </div>
+
+    <nav class="rail-nav" id="railNav" aria-label="Jump to section"></nav>
+
+    <div class="rail-actions">
+      <button class="btn" id="jumpFindingsBtn">Note something else</button>
+      <button class="btn btn-primary" id="exportBtn">Export results</button>
+      <button class="btn btn-ghost" id="resetBtn">Reset all</button>
+      <div id="storageWarn">
+        Browser storage is full &mdash; screenshots are kept for this session only.
+        Export &amp; <b>Download screenshots</b> before closing this tab.
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="intro">
+      <h1>REPLACE: short title (repeated, hidden by CSS — keep for a11y/print)</h1>
+      <!-- EDIT: 0-2 callout divs. Plain "callout" for context (what changed, what this covers).
+           "callout warn" for anything the tester must know BEFORE starting (preconditions,
+           known-blocker warnings). Omit entirely if there's nothing worth saying up front. -->
+      <div class="callout">
+        <strong>What this covers.</strong> REPLACE: one or two sentences on what changed and why
+        this checklist exists (the PR / feature / migration it maps to).
+      </div>
+    </div>
+
+    <!-- sections are rendered by script below -->
+    <div id="sections"></div>
+
+    <!-- Free-form findings. STANDARD ON EVERY CHECKLIST — do not remove.
+         The per-item notes above are scoped to one test; a real smoke pass
+         always turns up things no item asked about (wrong copy, oversized
+         text, a layout that looks off), and without somewhere to put them
+         they get lost. Keep the heading generic; swap the placeholder only if
+         this checklist has an obvious flavour of stray finding to invite. -->
+    <section class="findings" id="findings">
+      <h2>Anything else you noticed</h2>
+      <p class="findings-help">
+        For whatever the checklist doesn't ask about &mdash; copy that reads wrong, text
+        that's too big, a layout that looks off, a hunch worth chasing. One per line is
+        plenty; it all comes out with <b>Export results</b>. Saves as you type.
+      </p>
+      <!-- Same .note-field + .mic-btn structure as a per-item note, so the shared
+           wireDictation() below drives this box exactly as it drives those. -->
+      <div class="note-field">
+        <textarea id="extraNotes" spellcheck="true"
+          placeholder="e.g. The Save button label is cut off on a narrow window, and the empty list shows no message."></textarea>
+        <button type="button" class="mic-btn" id="extraNotesMic" data-role="mic" aria-pressed="false" aria-label="Dictate findings" title="Dictate (speech-to-text)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10a7 7 0 0 0 14 0"></path><line x1="12" y1="19" x2="12" y2="22"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="note-caption">Click the mic to dictate instead of typing.</div>
+    </section>
+
+    <footer class="page-footer">
+      Progress and notes save automatically in this browser. When you're done, use
+      <b>Export results</b> in the sidebar and send the output back.
+    </footer>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Export results</h2>
+      <button id="modalClose" aria-label="Close">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <textarea id="exportText" readonly spellcheck="false"></textarea>
+      <div class="export-hint" id="exportShotsHint" style="display:none;">
+        Attached screenshots &mdash; right-click to save, or drag one straight into chat:
+      </div>
+      <div class="export-shots" id="exportShots"></div>
+    </div>
+    <div class="modal-foot">
+      <span class="copy-flash" id="copyFlash">Copied</span>
+      <button class="btn" id="downloadShotsBtn">Download screenshots</button>
+      <button class="btn" id="downloadBtn">Download .md</button>
+      <button class="btn btn-primary" id="copyBtn">Copy to clipboard</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox"><img alt="Screenshot preview" /></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // EDIT: give every checklist its own storage key (slug + date is a good pattern) so two
+  // different smoke-test artifacts open in the same browser never clobber each other's saved
+  // progress. Example: "smoke_checkout-flow_2026-01-15_v1".
+  var STORAGE_KEY = "REPLACE_smoke_checklist_v1";
+
+  // EDIT (optional): absolute path of the folder your browser saves downloads to.
+  // When set, the exported results list each screenshot as a FULL absolute path
+  // (that folder + the "Download screenshots" filename) so an LLM reading the
+  // pasted results can open the image straight off disk — no attaching needed.
+  // Leave "" to keep bare "<id>.jpg" filenames. Example: the full path of your Downloads folder.
+  // Caveat: the path is only correct if you actually click "Download screenshots"
+  // and your browser uses this folder (and doesn't rename dupes with " (1)").
+  var SCREENSHOT_DIR = "";
+
+  // EDIT: the checklist content. Everything below the "END EDIT ZONE" line is shared
+  // mechanics; the only edit there is the download filename. Structure: sections (Part 1, Part 2, ...) -> groups (subgroups with an
+  // optional title/refcount) -> items (plain strings, each one concrete user journey to verify).
+  //
+  // Inline formatting inside item strings: `code` and **bold** both work.
+  //
+  // Keep each item a SPECIFIC click-path, not a vague claim — "Open X page -> click Y -> confirm
+  // Z" beats "verify X works". One journey per item; split compound checks into separate items.
+  var DATA = [
+    {
+      id: "p1",
+      title: "Part 1 — REPLACE section name",
+      sub: "REPLACE: one line on why this group comes first / what it covers.",
+      groups: [
+        {
+          id: "example-group",
+          title: "REPLACE: subgroup name (or omit `title` for an untitled flat list)",
+          refcount: "", // optional short annotation shown next to the group title, e.g. "12 rows" — delete the key if unused
+          items: [
+            "REPLACE: Open `/example-page` and confirm the list renders with real data, no blanks or error states.",
+            "REPLACE: Open a specific record and confirm **the changed field** now shows the expected value."
+          ]
+        }
+      ]
+    }
+  ];
+
+  // EDIT: optional trailing callout — non-issues / things NOT to flag as bugs. Delete the whole
+  // NOTES_CALLOUT object (and its render call below) if there's nothing worth listing.
+  var NOTES_CALLOUT = {
+    title: "What NOT to expect / non-issues",
+    lines: [
+      "REPLACE: a known, expected quirk that a tester might otherwise flag as a bug."
+    ]
+  };
+
+  // ================================ END EDIT ZONE ================================
+  // Nothing below this line should need to change for a normal checklist. If you need a
+  // structural change (new section type, different export format), edit here deliberately —
+  // this is the reusable mechanics, shared across every checklist built from this template.
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // ---------- HTML entities in item text ----------
+  // Authors reach for `&mdash;` out of habit when writing DATA strings. escapeHtml
+  // then turns the `&` into `&amp;` and the reader sees the literal source —
+  // "an em dash &mdash; here".
+  //
+  // Decode BEFORE escaping, not after: the entity becomes a real character, and a
+  // bare `&` that is not part of an entity still escapes normally. Doing it after
+  // would mean re-scanning generated markup and risking the data-cmd payload.
+  //
+  // Applies to the export path too — buildExport() emits the raw string, so without
+  // this the entity leaks into the pasted Markdown as well as onto the screen.
+  var ENTITIES = {
+    mdash: "\u2014", ndash: "\u2013", hellip: "\u2026", nbsp: "\u00a0",
+    rarr: "\u2192", larr: "\u2190", middot: "\u00b7", times: "\u00d7",
+    ldquo: "\u201c", rdquo: "\u201d", lsquo: "\u2018", rsquo: "\u2019",
+    amp: "&", lt: "<", gt: ">", quot: "\""
+  };
+  function decodeEntities(s) {
+    return String(s).replace(/&(#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);/g, function (whole, name) {
+      if (name.charAt(0) === "#") {
+        var cp = name.charAt(1) === "x" || name.charAt(1) === "X"
+          ? parseInt(name.slice(2), 16)
+          : parseInt(name.slice(1), 10);
+        return isFinite(cp) && cp > 0 ? String.fromCharCode(cp) : whole;
+      }
+      // Unknown name left ALONE — better to show "&foo;" than to eat it silently.
+      return Object.prototype.hasOwnProperty.call(ENTITIES, name) ? ENTITIES[name] : whole;
+    });
+  }
+  // ---------- simple inline HTML in item text ----------
+  // Same habit as entities: authors write <b>…</b> and <br> in DATA strings, and
+  // escapeHtml would turn them into visible source both on screen and in the
+  // exported Markdown. Only these tags come back — everything else stays escaped,
+  // so the template is still not an HTML sink for item text.
+  var INLINE_TAGS = "b|strong|i|em|u|code|br|sup|sub";
+  var INLINE_TAG_RE = new RegExp("&lt;(\\/?)(" + INLINE_TAGS + ")\\s*\\/?&gt;", "gi");
+  function restoreInlineTags(escaped) {
+    return escaped.replace(INLINE_TAG_RE, function (_, slash, tag) {
+      var t = tag.toLowerCase();
+      if (t === "br") return "<br>";
+      return "<" + slash + t + ">";
+    });
+  }
+  // The export is Markdown, not HTML: drop the tags but keep the words, and let a
+  // <br> become a real newline rather than silently gluing two sentences together.
+  function stripInlineTags(sPlain) {
+    return String(sPlain)
+      .replace(new RegExp("<(br)\\s*\\/?>", "gi"), "\n")
+      .replace(new RegExp("<\\/?(" + INLINE_TAGS + ")\\s*\\/?>", "gi"), "");
+  }
+  // ---------- runnable commands get a copy button ----------
+  // A code span becomes a copyable COMMAND block when it looks like something you
+  // would paste into a terminal. Everything else stays an inline `code` token.
+  //
+  // Deliberately conservative in BOTH directions:
+  //  - a value like `default: ""`, `p95`, or `0` is not a command, and a copy
+  //    button on it is noise;
+  //  - a span containing "..." is illustrating a command SHAPE, not giving one to
+  //    run — copying it pastes something broken, which is worse than no button.
+  // If a checklist warns "do NOT run this", write it WITHOUT backticks so it never
+  // acquires a one-click affordance.
+  var CMD_START = new RegExp(
+    "^(?:" +
+      // common executables / builtins
+      "cd |ls |cat |cp |mv |mkdir |rm |find |grep |sed |awk |echo |export |source |" +
+      "git |gh |npm |npx |yarn |pnpm |node |deno |bun |" +
+      "python|pytest |pip |poetry |uv |ruff |mypy |" +
+      "go |cargo |rustc |java |mvn |gradle |make |cmake |" +
+      "docker |docker-compose |kubectl |helm |terraform |" +
+      "gcloud |aws |az |firebase |supabase |vercel |wrangler |" +
+      "psql |mysql |sqlite3 |redis-cli |mongosh |" +
+      "curl |wget |ssh |scp |rsync |brew |apt |" +
+      "bash |sh |zsh |" +
+      // VAR=value prefixes (env-var-prefixed invocations)
+      "[A-Z][A-Z0-9_]*=" +
+      "|" +
+      // an absolute path followed by an argument = an interpreter invocation,
+      // e.g. /usr/local/bin/python3 -m pytest
+      "/[^\\s]+/[^\\s]+ " +
+    ")"
+  );
+
+  function attrEscape(s) {
+    return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function inline(s) {
+    var out = escapeHtml(decodeEntities(s));
+    out = out.replace(/`([^`]+)`/g, function (_, code) {
+      // `code` arrives already HTML-escaped (escapeHtml ran over the whole string
+      // first), so decode it back for the payload and the tests below.
+      var raw = code.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+      if (CMD_START.test(raw) && raw.length > 12 && raw.indexOf("...") === -1) {
+        return '<span class="cmd"><code>' + code + "</code>" +
+               '<button type="button" class="copy-btn" data-cmd="' + attrEscape(raw) + '" ' +
+               'aria-label="Copy command to clipboard" title="Copy">' +
+               '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
+               'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+               '<rect x="9" y="9" width="13" height="13" rx="2"></rect>' +
+               '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>' +
+               "</svg><span class=\"copy-label\">Copy</span></button></span>";
+      }
+      return "<code>" + code + "</code>";
+    });
+    out = out.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+    out = restoreInlineTags(out);
+    return out;
+  }
+
+  // Copy ordering is not arbitrary — it is the same sequence the
+  // response-artifact harness uses. `document.execCommand` runs FIRST: it is
+  // synchronous, sits inside the user gesture, and returns a boolean that can
+  // be trusted. `navigator.clipboard.writeText` goes second and BEHIND A TIMEOUT,
+  // because in a sandboxed iframe that promise can neither resolve nor reject —
+  // a bare .then(ok, fail) then fires NEITHER callback and the button silently
+  // does nothing. If neither path is CONFIRMED the offscreen textarea stays
+  // selected and the label says "Press Cmd+C" — never report a success that was not observed.
+  function flashCopied(btn, ok) {
+    var label = btn.querySelector(".copy-label");
+    if (!label) return;
+    var prev = label.getAttribute("data-prev") || label.textContent;
+    label.setAttribute("data-prev", prev);
+    label.textContent = ok ? "Copied" : "Press Cmd+C";
+    btn.classList.add(ok ? "copied" : "copy-failed");
+    setTimeout(function () {
+      label.textContent = prev;
+      btn.classList.remove("copied", "copy-failed");
+    }, ok ? 1400 : 2600);
+  }
+
+  function copyCommand(btn, text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "0";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { ta.setSelectionRange(0, text.length); } catch (e) { /* older browsers */ }
+
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    if (ok) { document.body.removeChild(ta); flashCopied(btn, true); return; }
+
+    var settled = false;
+    var giveUp = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      ta.focus(); ta.select();          // leave it selected so Cmd+C still works
+      flashCopied(btn, false);
+    }, 1200);
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        function () {
+          if (settled) return;
+          settled = true; clearTimeout(giveUp);
+          document.body.removeChild(ta);
+          flashCopied(btn, true);
+        },
+        function () {
+          if (settled) return;
+          settled = true; clearTimeout(giveUp);
+          ta.focus(); ta.select();
+          flashCopied(btn, false);
+        }
+      );
+    }
+  }
+
+  // Delegated so it covers items rendered later, and stopPropagation keeps a
+  // copy click from also toggling the item card it sits inside.
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest && e.target.closest(".copy-btn");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    copyCommand(btn, btn.getAttribute("data-cmd") || "");
+  });
+
+  // ---------- dictation (speech-to-text) ----------
+  // Uses the browser's built-in Web Speech API (Chrome / Edge / Safari). No network calls
+  // from the page itself, so it works under the Artifact CSP and when opened as a local file.
+  // In browsers without support (e.g. Firefox) the mic buttons hide themselves entirely.
+  var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) document.documentElement.classList.add("no-stt");
+
+  // One recognition session at a time; starting dictation on one note stops any other.
+  var dictation = { rec: null, btn: null, ta: null, base: "", stopping: false };
+
+  function wireDictation(btn, ta) {
+    if (!SpeechRec) return;
+    btn.addEventListener("click", function () {
+      if (dictation.btn === btn) stopDictation();
+      else startDictation(btn, ta);
+    });
+  }
+
+  function startDictation(btn, ta) {
+    stopDictation();
+    var rec = new SpeechRec();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = navigator.language || "en-US";
+
+    dictation.rec = rec;
+    dictation.btn = btn;
+    dictation.ta = ta;
+    dictation.stopping = false;
+    // Append to whatever is already typed, with a separating space if needed.
+    dictation.base = ta.value && !/\s$/.test(ta.value) ? ta.value + " " : ta.value;
+
+    btn.classList.add("listening");
+    btn.setAttribute("aria-pressed", "true");
+    btn.title = "Stop dictating";
+    ta.classList.add("dictating");
+
+    rec.onresult = function (e) {
+      var finals = "", interim = "";
+      for (var i = 0; i < e.results.length; i++) {
+        var t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finals += t;
+        else interim += t;
+      }
+      ta.value = dictation.base + finals + interim;
+      saveState();
+    };
+
+    rec.onerror = function (e) {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        dictationHint(btn, "Microphone access blocked \u2014 allow mic access for this page (if it's embedded, open it in its own tab) and try again.");
+        stopDictation();
+      }
+      // Other errors ("no-speech", "network", "aborted") either self-recover via onend
+      // restart or were user-initiated; don't surface them.
+    };
+
+    // Browsers end continuous recognition after a stretch of silence — restart until the
+    // user explicitly toggles the mic off, folding finished text into the base first.
+    rec.onend = function () {
+      if (dictation.rec !== rec || dictation.stopping) return;
+      dictation.base = ta.value && !/\s$/.test(ta.value) ? ta.value + " " : ta.value;
+      try { rec.start(); } catch (err) { clearDictationUI(); }
+    };
+
+    try {
+      rec.start();
+    } catch (err) {
+      clearDictationUI();
+      dictationHint(btn, "Couldn't start dictation in this browser.");
+    }
+  }
+
+  function stopDictation() {
+    if (!dictation.rec) return;
+    dictation.stopping = true;
+    try { dictation.rec.stop(); } catch (err) { /* already stopped */ }
+    clearDictationUI();
+    saveState();
+  }
+
+  function clearDictationUI() {
+    if (dictation.btn) {
+      dictation.btn.classList.remove("listening");
+      dictation.btn.setAttribute("aria-pressed", "false");
+      dictation.btn.title = "Dictate (speech-to-text)";
+    }
+    if (dictation.ta) dictation.ta.classList.remove("dictating");
+    dictation.rec = null;
+    dictation.btn = null;
+    dictation.ta = null;
+    dictation.base = "";
+  }
+
+  function dictationHint(btn, msg) {
+    // ".findings" covers the free-form findings mic, which has no .note-wrap.
+    var wrap = btn.closest(".note-wrap, .findings");
+    var cap = wrap && wrap.querySelector(".note-caption");
+    if (!cap) return;
+    if (!cap.dataset.defaultText) cap.dataset.defaultText = cap.textContent;
+    cap.textContent = msg;
+    cap.classList.add("err");
+    setTimeout(function () {
+      cap.textContent = cap.dataset.defaultText;
+      cap.classList.remove("err");
+    }, 8000);
+  }
+
+  // ---------- screenshots ----------
+  // Attached images live in-memory keyed by item id and are persisted (as
+  // downscaled JPEG data URIs) in localStorage alongside status + note. No
+  // network calls — data URIs satisfy the Artifact CSP and work in a local file.
+  var shotsById = {};
+  var storageFull = false;
+  var SHOT_MAX_DIM = 1400; // longest edge, px — keeps localStorage well under quota
+  var SHOT_QUALITY = 0.82;
+
+  function fileToShot(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type)) { reject(new Error("not an image")); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var scale = Math.min(1, SHOT_MAX_DIM / Math.max(img.width, img.height));
+        var cw = Math.max(1, Math.round(img.width * scale));
+        var ch = Math.max(1, Math.round(img.height * scale));
+        var canvas = document.createElement("canvas");
+        canvas.width = cw;
+        canvas.height = ch;
+        canvas.getContext("2d").drawImage(img, 0, 0, cw, ch);
+        var data;
+        try { data = canvas.toDataURL("image/jpeg", SHOT_QUALITY); }
+        catch (err) { reject(err); return; }
+        resolve({ name: file.name || "screenshot.jpg", data: data });
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+      img.src = url;
+    });
+  }
+
+  function addFilesToItem(el, files) {
+    var list = Array.prototype.slice.call(files || []).filter(function (f) {
+      return f && /^image\//.test(f.type);
+    });
+    if (!list.length) return;
+    var id = el.dataset.id;
+    shotsById[id] = shotsById[id] || [];
+    el.querySelector(".note-wrap").classList.add("open");
+    Promise.all(list.map(function (f) {
+      return fileToShot(f).catch(function () { return null; });
+    })).then(function (shots) {
+      shots.forEach(function (s) { if (s) shotsById[id].push(s); });
+      renderShots(el);
+      saveState();
+    });
+  }
+
+  function renderShots(el) {
+    var box = el.querySelector("[data-role='shots']");
+    if (!box) return;
+    var id = el.dataset.id;
+    var shots = shotsById[id] || [];
+    box.innerHTML = "";
+    shots.forEach(function (s, idx) {
+      var fig = document.createElement("div");
+      fig.className = "shot";
+      fig.innerHTML =
+        "<img alt='" + escapeHtml(s.name) + "' />" +
+        "<span class='cap'>" + escapeHtml(s.name) + "</span>" +
+        "<button type='button' class='rm' aria-label='Remove screenshot'>&#10005;</button>";
+      fig.querySelector("img").src = s.data;
+      fig.querySelector("img").addEventListener("click", function () { openLightbox(s.data); });
+      fig.querySelector(".rm").addEventListener("click", function () {
+        shotsById[id].splice(idx, 1);
+        renderShots(el);
+        saveState();
+      });
+      box.appendChild(fig);
+    });
+  }
+
+  function openLightbox(src) {
+    var lb = document.getElementById("lightbox");
+    lb.querySelector("img").src = src;
+    lb.classList.add("open");
+  }
+  document.getElementById("lightbox").addEventListener("click", function () {
+    this.classList.remove("open");
+    this.querySelector("img").src = "";
+  });
+
+  var sectionsEl = document.getElementById("sections");
+  var railNav = document.getElementById("railNav");
+
+  DATA.forEach(function (section) {
+    var partEl = document.createElement("section");
+    partEl.className = "part";
+    partEl.id = section.id;
+
+    var head = document.createElement("div");
+    head.className = "part-head";
+    head.innerHTML = "<h2>" + inline(section.title) + "</h2>";
+    partEl.appendChild(head);
+
+    if (section.sub) {
+      var subEl = document.createElement("p");
+      subEl.className = "part-sub";
+      subEl.innerHTML = inline(section.sub);
+      partEl.appendChild(subEl);
+    }
+
+    var navLink = document.createElement("a");
+    navLink.href = "#" + section.id;
+    navLink.innerHTML =
+      "<span>" + section.title.replace(/^Part \d+ — /, "") + "</span>" +
+      "<span class='navdots' data-nav-for='" + section.id + "'></span>";
+    railNav.appendChild(navLink);
+
+    section.groups.forEach(function (group) {
+      var groupId = section.id + "-" + group.id;
+      var groupEl = document.createElement("div");
+      groupEl.className = "subgroup";
+      groupEl.id = groupId;
+
+      if (group.title) {
+        var h3 = document.createElement("h3");
+        h3.innerHTML = inline(group.title) + (group.refcount ? " <span class='refcount'>" + group.refcount + "</span>" : "");
+        groupEl.appendChild(h3);
+      }
+
+      group.items.forEach(function (text, ii) {
+        var itemId = groupId + "-" + ii;
+        var itemEl = buildItem(itemId, text);
+        groupEl.appendChild(itemEl);
+      });
+
+      partEl.appendChild(groupEl);
+    });
+
+    sectionsEl.appendChild(partEl);
+  });
+
+  if (typeof NOTES_CALLOUT !== "undefined" && NOTES_CALLOUT && NOTES_CALLOUT.lines && NOTES_CALLOUT.lines.length) {
+    var refCallout = document.createElement("div");
+    refCallout.className = "callout";
+    refCallout.style.maxWidth = "66ch";
+    refCallout.innerHTML =
+      "<strong>" + escapeHtml(NOTES_CALLOUT.title) + "</strong><ul>" +
+      NOTES_CALLOUT.lines.map(function (l) { return "<li>" + inline(l) + "</li>"; }).join("") +
+      "</ul>";
+    sectionsEl.appendChild(refCallout);
+  }
+
+  function buildItem(id, text) {
+    var el = document.createElement("div");
+    el.className = "item";
+    el.dataset.id = id;
+    el.dataset.status = "untested";
+
+    var status = document.createElement("div");
+    status.className = "status-control";
+    status.innerHTML =
+      "<div class='seg' role='group' aria-label='Result'>" +
+      "<button type='button' class='s-untested' aria-pressed='true' data-status='untested'>&mdash;</button>" +
+      "<button type='button' class='s-pass' aria-pressed='false' data-status='pass'>Pass</button>" +
+      "<button type='button' class='s-partial' aria-pressed='false' data-status='partial'>Partial</button>" +
+      "<button type='button' class='s-fail' aria-pressed='false' data-status='fail'>Fail</button>" +
+      "</div>" +
+      "<button type='button' class='note-toggle' data-role='note-toggle'>+ note / screenshot</button>";
+    el.appendChild(status);
+
+    var textEl = document.createElement("div");
+    textEl.className = "item-text";
+    textEl.innerHTML = inline(text);
+    el.appendChild(textEl);
+
+    var noteWrap = document.createElement("div");
+    noteWrap.className = "note-wrap";
+    noteWrap.innerHTML =
+      "<div class='note-field'>" +
+      "<textarea class='note' placeholder='What did you see? Steps to reproduce, screenshot filename, anything useful. Click the mic to dictate.'></textarea>" +
+      "<button type='button' class='mic-btn' data-role='mic' aria-pressed='false' aria-label='Dictate note' title='Dictate (speech-to-text)'>" +
+      "<svg viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" +
+      "<rect x='9' y='2' width='6' height='12' rx='3'></rect><path d='M5 10a7 7 0 0 0 14 0'></path><line x1='12' y1='19' x2='12' y2='22'></line>" +
+      "</svg></button>" +
+      "</div>" +
+      "<div class='note-caption'>Notes and screenshots are included in the export regardless of pass/fail.</div>" +
+      "<div class='shots' data-role='shots'></div>" +
+      "<div class='attach-row'>" +
+      "<button type='button' class='attach-btn' data-role='attach'>" +
+      "<svg viewBox='0 0 24 24' width='13' height='13' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" +
+      "<path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'></path><polyline points='17 8 12 3 7 8'></polyline><line x1='12' y1='3' x2='12' y2='15'></line>" +
+      "</svg>Add screenshot</button>" +
+      "<input type='file' accept='image/*' multiple hidden data-role='file' />" +
+      "<span class='attach-hint'>&hellip; or paste into the note, or drop an image on this card</span>" +
+      "</div>";
+    el.appendChild(noteWrap);
+
+    var buttons = status.querySelectorAll(".seg button");
+    buttons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var next = btn.dataset.status === el.dataset.status ? "untested" : btn.dataset.status;
+        setStatus(el, next);
+        saveState();
+        updateSummary();
+      });
+    });
+
+    status.querySelector("[data-role='note-toggle']").addEventListener("click", function () {
+      noteWrap.classList.toggle("open");
+      if (noteWrap.classList.contains("open")) {
+        noteWrap.querySelector("textarea").focus();
+      }
+    });
+
+    var ta = noteWrap.querySelector("textarea");
+    ta.addEventListener("input", saveState);
+
+    wireDictation(noteWrap.querySelector("[data-role='mic']"), ta);
+
+    // ---- screenshots: file picker, paste-into-note, drag-drop-on-card ----
+    var fileInput = noteWrap.querySelector("[data-role='file']");
+    noteWrap.querySelector("[data-role='attach']").addEventListener("click", function () {
+      fileInput.click();
+    });
+    fileInput.addEventListener("change", function () {
+      addFilesToItem(el, fileInput.files);
+      fileInput.value = "";
+    });
+    ta.addEventListener("paste", function (e) {
+      var items = (e.clipboardData && e.clipboardData.items) || [];
+      var imgs = [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].kind === "file" && /^image\//.test(items[i].type)) {
+          var f = items[i].getAsFile();
+          if (f) imgs.push(f);
+        }
+      }
+      if (imgs.length) { e.preventDefault(); addFilesToItem(el, imgs); }
+    });
+    el.addEventListener("dragover", function (e) {
+      if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") !== -1) {
+        e.preventDefault();
+        el.classList.add("dragover");
+      }
+    });
+    el.addEventListener("dragleave", function (e) {
+      if (!el.contains(e.relatedTarget)) el.classList.remove("dragover");
+    });
+    el.addEventListener("drop", function (e) {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        e.preventDefault();
+        el.classList.remove("dragover");
+        addFilesToItem(el, e.dataTransfer.files);
+      }
+    });
+
+    return el;
+  }
+
+  function setStatus(el, status) {
+    el.dataset.status = status;
+    var buttons = el.querySelectorAll(".seg button");
+    buttons.forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.status === status ? "true" : "false");
+    });
+  }
+
+  // Reserved key for the free-form findings box. Prefixed so it can never
+  // collide with an item id (those are "<section>-<group>-<index>").
+  var EXTRA_NOTES_KEY = "__extraNotes";
+
+  function saveState() {
+    var state = {};
+    var extra = document.getElementById("extraNotes");
+    if (extra && extra.value.trim() !== "") {
+      state[EXTRA_NOTES_KEY] = extra.value;
+    }
+    document.querySelectorAll(".item").forEach(function (el) {
+      var note = el.querySelector("textarea.note").value;
+      var status = el.dataset.status;
+      var shots = shotsById[el.dataset.id] || [];
+      if (status !== "untested" || note.trim() !== "" || shots.length) {
+        state[el.dataset.id] = { status: status, note: note, shots: shots };
+      }
+    });
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (storageFull) {
+        storageFull = false;
+        document.getElementById("storageWarn").style.display = "none";
+      }
+    } catch (e) {
+      // Almost always the ~5MB quota, blown by screenshot data URIs. Keep the
+      // in-memory copy (this session still works) but warn the tester to export.
+      storageFull = true;
+      var warn = document.getElementById("storageWarn");
+      if (warn) warn.style.display = "block";
+    }
+  }
+
+  function loadState() {
+    var raw;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+    if (!raw) return;
+    var state;
+    try { state = JSON.parse(raw); } catch (e) { return; }
+    if (state[EXTRA_NOTES_KEY]) {
+      var extraEl = document.getElementById("extraNotes");
+      if (extraEl) extraEl.value = state[EXTRA_NOTES_KEY];
+    }
+    Object.keys(state).forEach(function (id) {
+      if (id === EXTRA_NOTES_KEY) return;
+      var el = document.querySelector('.item[data-id="' + id + '"]');
+      if (!el) return;
+      var entry = state[id];
+      setStatus(el, entry.status || "untested");
+      if (entry.note) {
+        el.querySelector("textarea.note").value = entry.note;
+        el.querySelector(".note-wrap").classList.add("open");
+      }
+      if (entry.shots && entry.shots.length) {
+        shotsById[id] = entry.shots.slice();
+        el.querySelector(".note-wrap").classList.add("open");
+        renderShots(el);
+      }
+    });
+  }
+
+  function updateSummary() {
+    var total = 0, pass = 0, partial = 0, fail = 0;
+    var perSection = {};
+    document.querySelectorAll(".item").forEach(function (el) {
+      total++;
+      var s = el.dataset.status;
+      var sectionId = el.dataset.id.split("-")[0];
+      perSection[sectionId] = perSection[sectionId] || { pass: 0, partial: 0, fail: 0, untested: 0, total: 0 };
+      perSection[sectionId].total++;
+      if (s === "pass") { pass++; perSection[sectionId].pass++; }
+      else if (s === "partial") { partial++; perSection[sectionId].partial++; }
+      else if (s === "fail") { fail++; perSection[sectionId].fail++; }
+      else { perSection[sectionId].untested++; }
+    });
+    var done = pass + partial + fail;
+    document.getElementById("doneCount").textContent = done;
+    document.getElementById("totalCount").textContent = total;
+    document.getElementById("legendPass").textContent = pass;
+    document.getElementById("legendPartial").textContent = partial;
+    document.getElementById("legendFail").textContent = fail;
+    document.getElementById("legendUntested").textContent = total - done;
+    document.getElementById("barPass").style.width = (total ? (pass / total * 100) : 0) + "%";
+    document.getElementById("barPartial").style.width = (total ? (partial / total * 100) : 0) + "%";
+    document.getElementById("barFail").style.width = (total ? (fail / total * 100) : 0) + "%";
+
+    Object.keys(perSection).forEach(function (sectionId) {
+      var holder = document.querySelector('[data-nav-for="' + sectionId + '"]');
+      if (!holder) return;
+      var s = perSection[sectionId];
+      var dots = "";
+      for (var i = 0; i < s.pass; i++) dots += "<i class='dot pass'></i>";
+      for (var k = 0; k < s.partial; k++) dots += "<i class='dot partial'></i>";
+      for (var j = 0; j < s.fail; j++) dots += "<i class='dot fail'></i>";
+      if (s.untested > 0) dots += "<i class='dot untested'></i>";
+      holder.innerHTML = dots;
+    });
+  }
+
+  function buildExport() {
+    var lines = [];
+    lines.push("# " + document.querySelector(".rail-title h1").textContent + " — results");
+    lines.push("");
+    lines.push("Exported: " + new Date().toString());
+    if (SCREENSHOT_DIR) {
+      lines.push("");
+      lines.push("Screenshot paths below are absolute and assume you clicked \"Download screenshots\" (saved to " + SCREENSHOT_DIR + ").");
+    }
+    lines.push("");
+
+    DATA.forEach(function (section) {
+      lines.push("## " + section.title);
+      lines.push("");
+      section.groups.forEach(function (group) {
+        var groupId = section.id + "-" + group.id;
+        group.items.forEach(function (text, ii) {
+          var itemId = groupId + "-" + ii;
+          var el = document.querySelector('.item[data-id="' + itemId + '"]');
+          if (!el) return;
+          var status = el.dataset.status;
+          var note = el.querySelector("textarea.note").value.trim();
+          var label = status === "pass" ? "[PASS]" : status === "partial" ? "[PARTIAL]" : status === "fail" ? "[FAIL]" : "[ — ]";
+          var plain = stripInlineTags(decodeEntities(text)).replace(/`/g, "").replace(/\*\*/g, "");
+          lines.push(label + " " + (group.title ? group.title + " — " : "") + plain);
+          if (note) {
+            lines.push("    note: " + note.replace(/\n/g, "\n    "));
+          }
+          var shots = shotsById[itemId] || [];
+          if (shots.length) {
+            var dir = SCREENSHOT_DIR ? SCREENSHOT_DIR.replace(/\/+$/, "") + "/" : "";
+            if (dir) {
+              // One absolute path per line so it's trivially greppable / readable.
+              lines.push("    screenshots (" + shots.length + "):");
+              shots.forEach(function (s, n) {
+                lines.push("      " + dir + itemId + "-" + (n + 1) + ".jpg");
+              });
+            } else {
+              lines.push("    screenshots (" + shots.length + "): " +
+                shots.map(function (s, n) { return itemId + "-" + (n + 1) + ".jpg"; }).join(", "));
+            }
+          }
+        });
+      });
+      lines.push("");
+    });
+
+    // Free-form findings last, so they read as the tester's own summary rather
+    // than getting buried between checklist sections.
+    var extra = document.getElementById("extraNotes");
+    if (extra && extra.value.trim() !== "") {
+      lines.push("## Anything else you noticed");
+      lines.push("");
+      lines.push(extra.value.trim());
+      lines.push("");
+    }
+
+    return lines.join("\n");
+  }
+
+  document.getElementById("exportBtn").addEventListener("click", function () {
+    document.getElementById("exportText").value = buildExport();
+    renderExportShots();
+    document.getElementById("modalBackdrop").classList.add("open");
+  });
+
+  // Render every attached screenshot inside the export modal as a real <img> the
+  // tester can right-click-save or drag into chat. Programmatic downloads are
+  // blocked in the Artifact iframe sandbox, so this is the dependable way out.
+  function renderExportShots() {
+    var box = document.getElementById("exportShots");
+    var hint = document.getElementById("exportShotsHint");
+    box.innerHTML = "";
+    var count = 0;
+    DATA.forEach(function (section) {
+      section.groups.forEach(function (group) {
+        var groupId = section.id + "-" + group.id;
+        group.items.forEach(function (text, ii) {
+          var itemId = groupId + "-" + ii;
+          (shotsById[itemId] || []).forEach(function (s, n) {
+            var name = itemId + "-" + (n + 1) + ".jpg";
+            var fig = document.createElement("figure");
+            fig.innerHTML = "<img alt='" + name + "' /><figcaption>" + name + "</figcaption>";
+            var img = fig.querySelector("img");
+            img.src = s.data;
+            img.addEventListener("click", function () { openLightbox(s.data); });
+            box.appendChild(fig);
+            count++;
+          });
+        });
+      });
+    });
+    hint.style.display = count ? "block" : "none";
+  }
+  document.getElementById("modalClose").addEventListener("click", closeModal);
+  document.getElementById("modalBackdrop").addEventListener("click", function (e) {
+    if (e.target === this) closeModal();
+  });
+  function closeModal() {
+    document.getElementById("modalBackdrop").classList.remove("open");
+  }
+
+  // Same ordering as the command copy buttons: execCommand first, then the
+  // Clipboard API behind a timeout, and "Copied" only when one of them confirmed.
+  // Otherwise the export text is left selected with a manual-copy prompt.
+  var copyFlashTimer = null;
+  function showCopyFlash(ok) {
+    var flash = document.getElementById("copyFlash");
+    flash.textContent = ok ? "Copied" : "Press Cmd+C (Ctrl+C) to copy";
+    flash.classList.toggle("fail", !ok);
+    flash.classList.add("show");
+    clearTimeout(copyFlashTimer);
+    copyFlashTimer = setTimeout(function () { flash.classList.remove("show"); }, ok ? 1600 : 4000);
+  }
+  function selectExportText() {
+    var ta = document.getElementById("exportText");
+    ta.focus();
+    ta.select();
+    try { ta.setSelectionRange(0, ta.value.length); } catch (e) { /* older browsers */ }
+  }
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var text = document.getElementById("exportText").value;
+    selectExportText();
+    var copied = false;
+    try { copied = document.execCommand("copy"); } catch (e) { copied = false; }
+    if (copied) { showCopyFlash(true); return; }
+
+    var clip = null;
+    try { clip = navigator.clipboard || null; } catch (e) { clip = null; }
+    if (!clip || !clip.writeText) { selectExportText(); showCopyFlash(false); return; }
+
+    var settled = false;
+    var giveUp = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      selectExportText();
+      showCopyFlash(false);
+    }, 1200);
+    function finish(ok) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(giveUp);
+      if (!ok) selectExportText();
+      showCopyFlash(ok);
+    }
+    try {
+      clip.writeText(text).then(function () { finish(true); }, function () { finish(false); });
+    } catch (e) {
+      finish(false);
+    }
+  });
+
+  document.getElementById("downloadBtn").addEventListener("click", function () {
+    var text = document.getElementById("exportText").value;
+    var blob = new Blob([text], { type: "text/markdown" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    // EDIT: filename for the downloaded results file.
+    a.download = "REPLACE-smoke-results.md";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  // Download every attached screenshot as an image file, named by item id so the
+  // filenames line up with the "screenshots (n): ..." refs in the exported .md.
+  document.getElementById("downloadShotsBtn").addEventListener("click", function () {
+    var files = [];
+    DATA.forEach(function (section) {
+      section.groups.forEach(function (group) {
+        var groupId = section.id + "-" + group.id;
+        group.items.forEach(function (text, ii) {
+          var itemId = groupId + "-" + ii;
+          (shotsById[itemId] || []).forEach(function (s, n) {
+            files.push({ name: itemId + "-" + (n + 1) + ".jpg", data: s.data });
+          });
+        });
+      });
+    });
+    if (!files.length) { alert("No screenshots attached yet."); return; }
+    // Stagger the clicks — browsers drop rapid-fire programmatic downloads.
+    files.forEach(function (f, idx) {
+      setTimeout(function () {
+        var a = document.createElement("a");
+        a.href = f.data;
+        a.download = f.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }, idx * 300);
+    });
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    if (!confirm("Clear all statuses, notes, and screenshots on this checklist?")) return;
+    stopDictation();
+    shotsById = {};
+    document.querySelectorAll(".item").forEach(function (el) {
+      setStatus(el, "untested");
+      el.querySelector("textarea.note").value = "";
+      var box = el.querySelector("[data-role='shots']");
+      if (box) box.innerHTML = "";
+      el.querySelector(".note-wrap").classList.remove("open");
+    });
+    var extraReset = document.getElementById("extraNotes");
+    if (extraReset) extraReset.value = "";
+    storageFull = false;
+    document.getElementById("storageWarn").style.display = "none";
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    updateSummary();
+  });
+
+  var extraNotesEl = document.getElementById("extraNotes");
+  if (extraNotesEl) extraNotesEl.addEventListener("input", saveState);
+
+  // The findings box dictates through the exact same wireDictation() the per-item
+  // notes use — one recognition session for the whole page, so starting here stops
+  // any note mic that was already listening.
+  var extraNotesMic = document.getElementById("extraNotesMic");
+  if (extraNotesEl && extraNotesMic) wireDictation(extraNotesMic, extraNotesEl);
+
+  // Reachable from anywhere in the run without hunting for the bottom of the page.
+  document.getElementById("jumpFindingsBtn").addEventListener("click", function () {
+    var box = document.getElementById("extraNotes");
+    document.getElementById("findings").scrollIntoView({ behavior: "smooth", block: "start" });
+    // Focus after the smooth scroll settles, or the browser snaps the caret
+    // into view and cancels the animation.
+    setTimeout(function () { box.focus(); }, 420);
+  });
+
+  loadState();
+  updateSummary();
+})();
+</script>
