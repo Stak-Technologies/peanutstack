@@ -10,7 +10,7 @@
     {
       "name": "session-continuity",
       "source": "./plugins/session-continuity",
-      "description": "Checkpoint and resume sessions, pause and resume background work, plain-language session briefings, automatic git-state breadcrumbs."
+      "description": "Checkpoint and resume sessions, pause and resume background work, run a task unattended, plain-language session briefings, automatic git-state breadcrumbs."
     },
     {
       "name": "batch-fix",
