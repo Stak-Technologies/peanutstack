@@ -3,8 +3,9 @@ name: summarize
 description: >-
   Give the user a brief, non-technical briefing on the current session: what the work is for, where
   it stands, what is blocked, and what only they can decide. Use when the user says "summarize",
-  "what's going on in this session", "catch me up", "where are we", or comes back to a session after
-  a while. Read-only: it changes nothing, starts nothing and spends nothing.
+  "what's going on in this session", "catch me up", "where are we", asks for a summary of one thing
+  ("/summarize the latest updates on this phase"), or comes back to a session after a while. Read-only: it changes nothing, starts nothing and spends nothing.
+argument-hint: "[what to summarize]"
 ---
 
 # summarize
@@ -12,6 +13,17 @@ description: >-
 The user may run many sessions and forget the details of one they have not touched lately. Give
 them the picture in under a minute of reading: plain words, no jargon, no code, no file paths unless
 they ask.
+
+## Topic requested: $ARGUMENTS
+
+If text follows "Topic requested:" above (or the user named a specific thing in their message),
+summarize ONLY that thing. Same plain words, same verify rules, gathering only what bears on it. Skip
+the four headings in section 3: lead with the answer about that thing in about 150 words or less,
+adding a blocker or a decision needed from the user only if it concerns that thing. If it is unclear
+what they mean, say which reading you took. If you find nothing about it, say so and where you looked;
+do not fall back to the whole-session briefing.
+
+With no topic, brief the whole session as below.
 
 ## 1. Gather (read-only, cheap)
 
